@@ -174,7 +174,7 @@ def paired_initial_state(n: int, regime: str, seed: int,
 def simulate_run(network: TrustNetwork, initial_strategies: np.ndarray, scenario: str,
                  round_seed: int, rounds: int, p: SimulationParams = SimulationParams(),
                  experiment: str = "test", init_regime: str = "test",
-                 seed: int = 0) -> list[dict[str, object]]:
+                 seed: int = 0, return_telemetry: bool = False) -> list[dict[str, object]]:
     """Run independent voting rounds with evolving strategy labels."""
     if rounds < 1 or len(initial_strategies) != network.n:
         raise ValueError("Invalid round count or initial strategy vector")
@@ -187,6 +187,7 @@ def simulate_run(network: TrustNetwork, initial_strategies: np.ndarray, scenario
         result = run_delegation_round(
             network, strategies, scenario, rng, gamma=p.gamma, alpha=p.alpha,
             eta=p.eta, power_cap_ratio=p.power_cap_ratio, max_depth=p.max_depth,
+            return_telemetry=return_telemetry,
         )
         m = voting_metrics(result.vp_eff)
         a_mask, c_mask = strategies == A, strategies == C
@@ -211,6 +212,8 @@ def simulate_run(network: TrustNetwork, initial_strategies: np.ndarray, scenario
             "nakamoto": m.nakamoto, "shannon_entropy": m.shannon_entropy,
             "shannon_entropy_norm": m.shannon_entropy_norm,
         })
+        if return_telemetry:
+            records[-1].update(result.telemetry or {})
         payoffs = individual_payoffs(strategies, result.root, outcome, p)
         strategies = update_strategies(strategies, payoffs, network, rng, p)
     return records

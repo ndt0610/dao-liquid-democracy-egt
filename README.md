@@ -2,6 +2,8 @@
 
 This Python project connects a smooth three-strategy replicator model to a 1000-round liquid-democracy network simulation. The equations, delegation rules, and phase addenda are in [`MATH_SPEC.md`](MATH_SPEC.md). Phase 4 analyzes saved CSV data and renders seven 300 DPI figures. Phase 5 adds a four-tab local Streamlit dashboard and a separate Snapshot-voter-VP-informed sensitivity experiment, following [`PHASE5_DESIGN.md`](PHASE5_DESIGN.md).
 
+The scientific synthesis and claim/evidence/limitation matrix are in the Vietnamese [REPORT.md](REPORT.md). Phase 6 adds paired mechanism ablations and a four-level inequality sensitivity study; it does not alter `app.py`.
+
 ## Reproduce on Windows with Python 3.12
 
 Run from the repository root. The eight pinned direct dependencies were installed from wheels and checked in a clean Python 3.12 environment on Windows. Streamlit and Plotly serve the local interactive app; Matplotlib remains for report figures.
@@ -27,6 +29,9 @@ py -3.12 -m venv .venv
 # Phase 5: refresh the selected public proposal, run 10 paired empirical-VP seeds
 .\.venv\Scripts\python.exe scripts\fetch_snapshot_data.py
 .\.venv\Scripts\python.exe scripts\run_snapshot_calibration.py
+
+# Phase 6: 6A mechanism ablation and 6B inequality sensitivity
+.\.venv\Scripts\python.exe scripts\run_phase6.py
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
@@ -77,6 +82,11 @@ These two commands do not rerun the network simulation. The `--phase1` option re
 | `data/snapshot_sample.csv`, `snapshot_meta.json` | Complete observed voter VP for one proposal, validation metadata and tail fit |
 | `results/raw/phase5_snapshot_*` | 30 separate empirical-VP sensitivity runs and run metadata |
 | `results/tables/table04_snapshot_sensitivity.{csv,md}` | Paired Wilcoxon tests and matched-seed descriptive comparison |
+| `results/tables/table05_mechanism_ablation.{csv,md}` | Static, early and tail routing ablations with paired tests |
+| `results/tables/table06_decoupling_boundary.{csv,md}` | Four-level token-inequality sensitivity and paired tests |
+| `results/figures/fig08...fig09...png` | Phase-6 routing and inequality figures, 300 DPI |
+| `results/raw/phase6_seed_windows.csv`, `phase6_run_meta.json` | Paired seed summaries and run provenance |
+| `results/raw/phase6_6A_*.csv.gz` | Per-round Phase-6 mechanism trajectories with routing telemetry |
 
 The Wilcoxon correction is applied separately to each five-metric family within an experiment, initial regime, and scenario comparison. The tests omit paired NaNs and return p=1 when all differences are zero. Seed-level variation is the unit of analysis; 200 rounds from one seed are not treated as 200 independent replicates.
 

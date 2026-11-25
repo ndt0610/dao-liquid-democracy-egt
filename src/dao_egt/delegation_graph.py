@@ -6,13 +6,14 @@ trust graph; repeated round operations use compact NumPy CSR adjacency.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import networkx as nx
 import numpy as np
 
 A, D, C = 0, 1, 2
 BASELINE, CAP_DEPTH, QUADRATIC = "baseline", "cap_depth", "quadratic"
+NO_DELEGATION, CAP_ONLY, DEPTH_ONLY = "no_delegation", "cap_only", "depth_only"
 
 
 @dataclass(frozen=True)
@@ -37,6 +38,7 @@ class DelegationResult:
     vp_eff: np.ndarray
     stuck_power: float
     total_vote_weight: float
+    telemetry: dict[str, float | int] | None = None
 
 
 def network_from_graph(graph: nx.Graph, token_weights: np.ndarray) -> TrustNetwork:
@@ -82,7 +84,7 @@ def vote_weights(token_weights: np.ndarray, scenario: str) -> np.ndarray:
     weights = np.asarray(token_weights, dtype=float)
     if weights.ndim != 1 or not np.all(np.isfinite(weights)) or np.any(weights < 0):
         raise ValueError("Token weights must be a finite nonnegative vector")
-    if scenario in (BASELINE, CAP_DEPTH):
+    if scenario in (BASELINE, CAP_DEPTH, NO_DELEGATION, CAP_ONLY, DEPTH_ONLY):
         return weights.copy()
     if scenario == QUADRATIC:
         return np.sqrt(weights)
@@ -169,6 +171,7 @@ def resolve_cap_depth(
     order: np.ndarray,
     power_cap_ratio: float = 0.10,
     max_depth: int = 2,
+    attempts: dict[str, int] | None = None,
 ) -> DelegationResult:
     """Deferred-pass binding; each accepted edge points to an already resolved node."""
     strategies, weights = _validate_round(strategies, weights)
@@ -201,8 +204,8 @@ def resolve_cap_depth(
     root[participating] = -2
     ptr = np.zeros(n, dtype=np.int32)
 
-    for pass_idx in range(max_depth + 1):
-        fallback = pass_idx == max_depth
+    # At most N successful bindings are possible; stop on a pass with no progress.
+    for _ in range(n):
         bound_this_pass = 0
         for u in order:
             u = int(u)
@@ -213,25 +216,30 @@ def resolve_cap_depth(
                 v = int(prefs[ptr[u]])
                 candidate_root = int(root[v])
                 if candidate_root == -2:
-                    if not fallback:
-                        break  # wait for this candidate to resolve in a later pass
-                    ptr[u] += 1
-                    continue
+                    break  # wait for this candidate to resolve in a later pass
                 if candidate_root == -1:
                     ptr[u] += 1
                     continue
-                if (depth[v] + 1 <= max_depth and
-                    vp_eff[candidate_root] + weights[u] <= cap + 1e-14):
-                    root[u] = candidate_root
-                    depth[u] = depth[v] + 1
-                    delegate[u] = v
-                    vp_eff[candidate_root] += weights[u]
-                    bound_this_pass += 1
-                    break
-                ptr[u] += 1
+                if depth[v] + 1 > max_depth:
+                    if attempts is not None:
+                        attempts["reject_depth_attempts"] += 1
+                    ptr[u] += 1
+                    continue
+                if vp_eff[candidate_root] + weights[u] > cap + 1e-14:
+                    if attempts is not None:
+                        attempts["reject_cap_attempts"] += 1
+                        attempts["reject_cap_on_a" if strategies[candidate_root] == A else "reject_cap_on_c"] += 1
+                    ptr[u] += 1
+                    continue
+                root[u] = candidate_root
+                depth[u] = depth[v] + 1
+                delegate[u] = v
+                vp_eff[candidate_root] += weights[u]
+                bound_this_pass += 1
+                break
             if root[u] == -2 and ptr[u] == len(prefs):
                 root[u] = -1
-        if not fallback and bound_this_pass == 0:
+        if bound_this_pass == 0:
             # No pending candidate can resolve in an identical ordinary pass.
             # The final sweep may skip unresolved choices and use later anchors.
             break
@@ -246,14 +254,27 @@ def resolve_cap_depth(
             while ptr[u] < len(prefs):
                 v = int(prefs[ptr[u]])
                 candidate_root = int(root[v])
-                if (candidate_root >= 0 and depth[v] + 1 <= max_depth and
-                    vp_eff[candidate_root] + weights[u] <= cap + 1e-14):
-                    root[u] = candidate_root
-                    depth[u] = depth[v] + 1
-                    delegate[u] = v
-                    vp_eff[candidate_root] += weights[u]
-                    break
-                ptr[u] += 1
+                if candidate_root < 0:
+                    if attempts is not None and candidate_root == -2:
+                        attempts["reject_unresolved_fallback_attempts"] += 1
+                    ptr[u] += 1
+                    continue
+                if depth[v] + 1 > max_depth:
+                    if attempts is not None:
+                        attempts["reject_depth_attempts"] += 1
+                    ptr[u] += 1
+                    continue
+                if vp_eff[candidate_root] + weights[u] > cap + 1e-14:
+                    if attempts is not None:
+                        attempts["reject_cap_attempts"] += 1
+                        attempts["reject_cap_on_a" if strategies[candidate_root] == A else "reject_cap_on_c"] += 1
+                    ptr[u] += 1
+                    continue
+                root[u] = candidate_root
+                depth[u] = depth[v] + 1
+                delegate[u] = v
+                vp_eff[candidate_root] += weights[u]
+                break
             if root[u] == -2:
                 root[u] = -1
     if np.any(root == -2):
@@ -278,6 +299,7 @@ def run_delegation_round(
     eta: float = 1.00,
     power_cap_ratio: float = 0.10,
     max_depth: int = 2,
+    return_telemetry: bool = False,
 ) -> DelegationResult:
     """Sample one round's D choices and resolve their effective vote power."""
     strategies = np.asarray(strategies, dtype=np.int8)
@@ -286,6 +308,10 @@ def run_delegation_round(
     if len(strategies) != network.n or not 0 <= gamma <= 1 or alpha <= 0 or eta <= 0:
         raise ValueError("Invalid network length or delegation parameters")
     participating = (strategies == D) & (rng.random(network.n) < gamma)
+    if scenario == NO_DELEGATION:
+        participating[:] = False
+        result = resolve_unrestricted(strategies, weights, np.full(network.n, -1, dtype=np.int32))
+        return _with_telemetry(result, strategies, weights, participating, None, None, return_telemetry)
     if scenario in (BASELINE, QUADRATIC):
         delegate = np.full(network.n, -1, dtype=np.int32)
         for u in np.flatnonzero(participating):
@@ -299,9 +325,10 @@ def run_delegation_round(
             draw = rng.random() * total
             idx = min(int(np.searchsorted(np.cumsum(scores), draw, side="right")), len(neighbors) - 1)
             delegate[u] = neighbors[idx]
-        return resolve_unrestricted(strategies, weights, delegate)
+        result = resolve_unrestricted(strategies, weights, delegate)
+        return _with_telemetry(result, strategies, weights, participating, None, None, return_telemetry)
 
-    if scenario != CAP_DEPTH:
+    if scenario not in (CAP_DEPTH, CAP_ONLY, DEPTH_ONLY):
         raise ValueError(f"Unknown scenario: {scenario}")
     preferences: list[np.ndarray] = [np.empty(0, dtype=np.int32) for _ in range(network.n)]
     for u in np.flatnonzero(participating):
@@ -316,5 +343,44 @@ def run_delegation_round(
             keys = -np.log(np.maximum(rng.random(len(neighbors)), np.finfo(float).tiny)) / scores
             preferences[u] = neighbors[np.argsort(keys)]
     order = rng.permutation(np.flatnonzero(participating)).astype(np.int32)
-    return resolve_cap_depth(strategies, weights, preferences, participating, order,
-                             power_cap_ratio=power_cap_ratio, max_depth=max_depth)
+    attempts = {key: 0 for key in ("reject_cap_attempts", "reject_cap_on_a", "reject_cap_on_c",
+                                  "reject_depth_attempts", "reject_unresolved_fallback_attempts")}
+    result = resolve_cap_depth(strategies, weights, preferences, participating, order,
+                               power_cap_ratio=1.0 if scenario == DEPTH_ONLY else power_cap_ratio,
+                               max_depth=network.n if scenario == CAP_ONLY else max_depth,
+                               attempts=attempts if return_telemetry else None)
+    return _with_telemetry(result, strategies, weights, participating, preferences,
+                           attempts, return_telemetry)
+
+
+def _with_telemetry(result: DelegationResult, strategies: np.ndarray, weights: np.ndarray,
+                    participating: np.ndarray, preferences: list[np.ndarray] | None,
+                    attempts: dict[str, int] | None, enabled: bool) -> DelegationResult:
+    if not enabled:
+        return result
+    d = strategies == D
+    total = float(weights.sum())
+    first = np.zeros(len(d), dtype=bool)
+    if preferences is None:
+        first = participating & (result.delegate >= 0)
+    else:
+        for u in np.flatnonzero(d):
+            first[u] = bool(len(preferences[u]) and result.delegate[u] == preferences[u][0])
+    resolved = d & (result.root >= 0)
+    to_a = resolved & (strategies[np.maximum(result.root, 0)] == A)
+    to_c = resolved & ~to_a
+    stuck_nonpart = d & ~participating
+    stuck_other = d & participating & (result.root < 0)
+    values: dict[str, float | int] = {"d_total_vote_share": float(weights[d].sum() / total)}
+    for name, mask in (("d_to_a", to_a), ("d_to_c", to_c)):
+        values[name + "_count"] = int(mask.sum())
+        values[name + "_share"] = float(weights[mask].sum() / total)
+        values["d_first_choice_" + name[-1] + "_share"] = float(weights[mask & first].sum() / total)
+        values["d_rerouted_to_" + name[-1] + "_share"] = float(weights[mask & ~first].sum() / total)
+    values["stuck_nonpart_share"] = float(weights[stuck_nonpart].sum() / total)
+    values["stuck_cycle_share"] = float(weights[stuck_other].sum() / total) if preferences is None else 0.0
+    values["stuck_exhausted_share"] = float(weights[stuck_other].sum() / total) if preferences is not None else 0.0
+    values.update(attempts or {key: 0 for key in ("reject_cap_attempts", "reject_cap_on_a",
+                                                "reject_cap_on_c", "reject_depth_attempts",
+                                                "reject_unresolved_fallback_attempts")})
+    return replace(result, telemetry=values)

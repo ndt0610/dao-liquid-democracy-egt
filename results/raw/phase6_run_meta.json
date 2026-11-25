@@ -1,0 +1,97 @@
+{
+  "created_utc": "2026-11-25T19:43:17.523359+00:00",
+  "N": 500,
+  "T": 1000,
+  "phase6a_seeds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19
+  ],
+  "phase6b_seeds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+  ],
+  "phase6a_regimes": [
+    "healthy_start",
+    "apathy_high"
+  ],
+  "phase6b_levels": [
+    "pareto_2.00",
+    "pareto_1.25",
+    "pareto_0.80",
+    "snapshot_arbitrum"
+  ],
+  "rules": [
+    "no_delegation",
+    "baseline",
+    "cap_only",
+    "depth_only",
+    "cap_depth",
+    "quadratic"
+  ],
+  "workers": 4,
+  "timing_seconds": {
+    "6A": 401.7345410999842,
+    "6B": 129.51542589999735
+  },
+  "wall_clock_seconds": 536.4217871999717,
+  "snapshot_source": "0x83774601c51c3d35a5247d19dcef0651cde49aafa72e5eaf6f3f263411441e17",
+  "pairing": "within study/level/regime/seed: graph, token weights, initial strategies and round RNG seed; random choices diverge after rules differ",
+  "static_audit": "round 0 before Fermi, separately recomputed and compared against trajectory t=0",
+  "holm_families": "6A all reported metrics per regime/window/comparison; 6B four metrics per inequality level",
+  "raw_6A_format": "240 compressed round-level CSVs, one per regime/seed/rule",
+  "simulation_params": {
+    "B": 2.0,
+    "L": 3.0,
+    "R": 2.5,
+    "rho": 0.25,
+    "c_v": 0.4,
+    "c_d": 0.05,
+    "c_k": 0.6,
+    "l_d": 0.6,
+    "pareto_alpha": 1.25,
+    "gamma": 0.9,
+    "alpha": 1.5,
+    "eta": 1.0,
+    "q": 0.1,
+    "omega": 0.1,
+    "beta": 2.0,
+    "mu_net": 0.005,
+    "power_cap_ratio": 0.1,
+    "max_depth": 2
+  },
+  "library_versions": {
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "pandas": "3.1.1",
+    "networkx": "3.7",
+    "matplotlib": "3.11.2"
+  },
+  "python_version": "3.12.10",
+  "git_commit_at_run": "cc57c36a89df6e938046fa6c173153bfd64628ea"
+}

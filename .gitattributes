@@ -1,0 +1,2 @@
+# Preserve the exact downloaded CSV bytes across Windows checkouts for SHA-256 verification.
+data/snapshot_sample.csv -text

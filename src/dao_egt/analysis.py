@@ -165,6 +165,7 @@ def early_mechanism(trajectories: dict[tuple[str, int, str, str], pd.DataFrame])
             capture_rounds = seed_frame.loc[seed_frame["captured"] == 1, "round"]
             item: dict[str, float] = {
                 "early_capture_rate": float(early.captured.mean()),
+                "round0_capture_rate": float(first.captured.iloc[0]),
                 "first_capture_round": float(capture_rounds.iloc[0]) if len(capture_rounds) else float("nan"),
             }
             for metric in EARLY_METRICS:

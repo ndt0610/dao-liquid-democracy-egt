@@ -6,6 +6,7 @@ import pytest
 
 from dao_egt.analysis import (SUMMARY_METRICS, early_mechanism, holm_adjust,
                               main_summary, paired_wilcoxon)
+from scripts.analyze_phase4 import _early_markdown
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -63,6 +64,11 @@ def test_early_mechanism_first_capture_and_never_capture():
     assert result.n_seeds_never_captured == 1
     assert result.first_capture_round_median == 2
     assert result.early_capture_rate_mean == pytest.approx(1 / 6)
+    assert result.round0_capture_rate_mean == 0
+    assert result.round0_v_A_share_mean == pytest.approx(0.15)
+    markdown = _early_markdown(pd.DataFrame([result]))
+    assert "| capture_rate | 0.167 | 0.167 | 0.000 | 0.000 |" in markdown
+    assert "| v_A_share | 0.160 | 0.160 | 0.150 | 0.150 |" in markdown
 
 
 def test_all_seven_figures_and_three_tables_exist_and_are_nonempty():

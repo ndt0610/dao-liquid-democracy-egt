@@ -99,8 +99,8 @@ def _early_markdown(table: pd.DataFrame) -> str:
             rows.append([
                 metric,
                 _fmt(item[f"{early_name}_mean"]), _fmt(item[f"{early_name}_median"]),
-                _fmt(item[f"{round0_name}_mean"]) if round0_name in item else "—",
-                _fmt(item[f"{round0_name}_median"]) if round0_name in item else "—",
+                _fmt(item[f"{round0_name}_mean"]),
+                _fmt(item[f"{round0_name}_median"]),
             ])
         lines.extend([_md_table(["Metric", "Early mean", "Early median", "Round-0 mean", "Round-0 median"], rows), ""])
     return "\n".join(lines)

@@ -215,7 +215,7 @@ def run_all(smoke: bool = False) -> None:
         "std_definition": "sample standard deviation across seeds (ddof=1)",
         "python_version": sys.version.split()[0],
         "library_versions": {name: importlib.metadata.version(name) for name in
-                             ("numpy", "scipy", "networkx", "pandas", "matplotlib", "seaborn", "pytest", "egttools")},
+                             ("numpy", "scipy", "networkx", "pandas", "matplotlib", "pytest", "streamlit")},
         "git_commit": _git_commit(),
         "git_commit_note": "null means the repository has no commit yet",
     }

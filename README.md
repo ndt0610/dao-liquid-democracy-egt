@@ -1,14 +1,15 @@
 # Evolutionary Dynamics of Voter Apathy and Collusion in Liquid Democracy DAO Governance
 
-This Python project connects a smooth three-strategy replicator model to a 1000-round liquid-democracy network simulation. The equations, delegation rules, and phase addenda are in [`MATH_SPEC.md`](MATH_SPEC.md). Phase 4 analyzes saved CSV data and renders seven 300 DPI figures. No real Snapshot voting-power sample has been supplied or fabricated.
+This Python project connects a smooth three-strategy replicator model to a 1000-round liquid-democracy network simulation. The equations, delegation rules, and phase addenda are in [`MATH_SPEC.md`](MATH_SPEC.md). Phase 4 analyzes saved CSV data and renders seven 300 DPI figures. Phase 5's local web and observed-voting-power design is in [`PHASE5_DESIGN.md`](PHASE5_DESIGN.md); its app and empirical data are not yet implemented. No real Snapshot voting-power sample has been supplied or fabricated.
 
 ## Reproduce on Windows with Python 3.12
 
-Run from the repository root. The pinned eight direct dependencies were installed and checked in a clean Python 3.12 environment on Windows.
+Run from the repository root. The seven pinned direct dependencies were installed from wheels and checked in a clean Python 3.12 environment on Windows. Streamlit is prepared for Phase 5; EGTTools and Seaborn were removed because the repository does not call them.
 
 ```powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip check
 
 # Phase 1: analytical equilibria and basin estimates
 .\.venv\Scripts\python.exe scripts\run_experiments.py

@@ -10,3 +10,4 @@
 - Phase 2 contains trust-graph generation, one-round delegation resolution, concentration metrics, and benchmarking only. Payoff and Fermi updates begin in Phase 3 after their network rules are specified.
 - Phase 3 follows the v1.2 addendum. Pair graph, raw token weights, and initial strategy labels across scenarios for each seed; log round t before updating strategies. Keep the three scenario configurations explicit in `configs/`.
 - Save complete network trajectories as CSV and maintain seed-level and aggregate summaries. Record run duration, worker count, library versions, and Git commit in run metadata.
+- Phase 4 reads existing CSV data only. Use paired seed-level statistics, disclose Holm correction families and missing-value handling, and present early mechanism diagnostics as observational unless routing-level evidence exists.

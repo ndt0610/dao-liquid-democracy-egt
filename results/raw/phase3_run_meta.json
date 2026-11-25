@@ -1,0 +1,117 @@
+{
+  "created_utc": "2026-11-25T15:45:28.953348+00:00",
+  "wall_clock_seconds": 212.64152190001914,
+  "experiment_wall_clock_seconds": {
+    "main_seconds": 134.47907100000884,
+    "robust_n1000_seconds": 74.81925960001536
+  },
+  "max_workers": 4,
+  "smoke": false,
+  "experiment_config": {
+    "max_workers": 4,
+    "experiments": [
+      {
+        "experiment": "main",
+        "n": 500,
+        "rounds": 1000,
+        "n_seeds": 20,
+        "init_regimes": [
+          "healthy_start",
+          "apathy_high"
+        ]
+      },
+      {
+        "experiment": "robust_n1000",
+        "n": 1000,
+        "rounds": 1000,
+        "n_seeds": 10,
+        "init_regimes": [
+          "apathy_high"
+        ]
+      }
+    ]
+  },
+  "scenario_configs": {
+    "baseline": {
+      "scenario": "baseline",
+      "vote_weight": "token",
+      "B": 2.0,
+      "L": 3.0,
+      "R": 2.5,
+      "rho": 0.25,
+      "c_v": 0.4,
+      "c_d": 0.05,
+      "c_k": 0.6,
+      "l_d": 0.6,
+      "pareto_alpha": 1.25,
+      "gamma": 0.9,
+      "alpha": 1.5,
+      "eta": 1.0,
+      "q": 0.1,
+      "omega": 0.1,
+      "beta": 2.0,
+      "mu_net": 0.005,
+      "power_cap_ratio": 0.1,
+      "max_depth": 2
+    },
+    "cap_depth": {
+      "scenario": "cap_depth",
+      "vote_weight": "token",
+      "B": 2.0,
+      "L": 3.0,
+      "R": 2.5,
+      "rho": 0.25,
+      "c_v": 0.4,
+      "c_d": 0.05,
+      "c_k": 0.6,
+      "l_d": 0.6,
+      "pareto_alpha": 1.25,
+      "gamma": 0.9,
+      "alpha": 1.5,
+      "eta": 1.0,
+      "q": 0.1,
+      "omega": 0.1,
+      "beta": 2.0,
+      "mu_net": 0.005,
+      "power_cap_ratio": 0.1,
+      "max_depth": 2
+    },
+    "quadratic": {
+      "scenario": "quadratic",
+      "vote_weight": "sqrt_token",
+      "B": 2.0,
+      "L": 3.0,
+      "R": 2.5,
+      "rho": 0.25,
+      "c_v": 0.4,
+      "c_d": 0.05,
+      "c_k": 0.6,
+      "l_d": 0.6,
+      "pareto_alpha": 1.25,
+      "gamma": 0.9,
+      "alpha": 1.5,
+      "eta": 1.0,
+      "q": 0.1,
+      "omega": 0.1,
+      "beta": 2.0,
+      "mu_net": 0.005,
+      "power_cap_ratio": 0.1,
+      "max_depth": 2
+    }
+  },
+  "seed_pairing": "same BA graph, raw token weights, and initial strategies across scenarios",
+  "std_definition": "sample standard deviation across seeds (ddof=1)",
+  "python_version": "3.12.10",
+  "library_versions": {
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "networkx": "3.7",
+    "pandas": "3.1.1",
+    "matplotlib": "3.11.2",
+    "seaborn": "0.13.2",
+    "pytest": "9.2.0",
+    "egttools": "0.2.1"
+  },
+  "git_commit": "279f361835356783db0989764a6055008a9c9fbd",
+  "git_commit_note": "null means the repository has no commit yet"
+}

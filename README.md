@@ -1,6 +1,6 @@
 # Evolutionary Dynamics of Voter Apathy and Collusion in Liquid Democracy DAO Governance
 
-This Python project connects a smooth three-strategy replicator model to a 1000-round liquid-democracy network simulation. The equations, delegation rules, and phase addenda are in [`MATH_SPEC.md`](MATH_SPEC.md). Phase 4 analyzes saved CSV data and renders seven 300 DPI figures. Phase 5's local web and observed-voting-power design is in [`PHASE5_DESIGN.md`](PHASE5_DESIGN.md); its app and empirical data are not yet implemented. No real Snapshot voting-power sample has been supplied or fabricated.
+This Python project connects a smooth three-strategy replicator model to a 1000-round liquid-democracy network simulation. The equations, delegation rules, and phase addenda are in [`MATH_SPEC.md`](MATH_SPEC.md). Phase 4 analyzes saved CSV data and renders seven 300 DPI figures. Phase 5 adds a four-tab local Streamlit dashboard and a separate Snapshot-voter-VP-informed sensitivity experiment, following [`PHASE5_DESIGN.md`](PHASE5_DESIGN.md).
 
 ## Reproduce on Windows with Python 3.12
 
@@ -23,8 +23,33 @@ py -3.12 -m venv .venv
 # Phase 4: CSV-only analysis, then all seven figures
 .\.venv\Scripts\python.exe scripts\analyze_phase4.py
 .\.venv\Scripts\python.exe scripts\plot_results.py --phase1
+
+# Phase 5: refresh the selected public proposal, run 10 paired empirical-VP seeds
+.\.venv\Scripts\python.exe scripts\fetch_snapshot_data.py
+.\.venv\Scripts\python.exe scripts\run_snapshot_calibration.py
 .\.venv\Scripts\python.exe -m pytest -q
 ```
+
+## Phase 5: observed voter VP and local web app
+
+The checked-in sample is a **complete set of 832 votes** from the closed, public [Arbitrum Foundation proposal](https://snapshot.box/#/s:arbitrumfoundation.eth/proposal/0x83774601c51c3d35a5247d19dcef0651cde49aafa72e5eaf6f3f263411441e17) “AIP: Approve Release of Frozen ETH and ARB” (closed 2026-11-16). The Hub returned pages of 500 and 332 votes, all with positive finite VP and unique voter addresses. The source, checksum, field definition and descriptive tail fit are recorded in `data/snapshot_meta.json`; the observed values are in `data/snapshot_sample.csv`.
+
+To refresh the same proposal or use another suitable closed proposal, then rerun the 10 paired seeds × 3 rules:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\fetch_snapshot_data.py
+.\.venv\Scripts\python.exe scripts\run_snapshot_calibration.py
+```
+
+The fetch script checks complete pagination, duplicate voters and sample integrity. A new proposal can be supplied with `--proposal-id`; it must have 600–2,500 public votes and at least 500 positive unique voters. Network or API failure raises an error and does not create a substitute sample. The experiment uses `healthy_start`, N=500, T=1000, seeds 0–9 and all three scenario configurations. It takes each seed's empirical VP sample **without replacement**, normalizes the total to one, and shares it across scenarios. Phase-3 CSVs are never overwritten.
+
+Open the local dashboard:
+
+```powershell
+.\.venv\Scripts\streamlit.exe run app.py --server.address 127.0.0.1
+```
+
+Open the displayed `http://127.0.0.1:8501` URL. The four lazily rendered tabs are **ODE & simplex**, **Delegation graph**, **Live simulation**, and **Research results**. The ODE tab exposes five model parameters and equilibrium diagnostics. The graph tab draws one round with a selected-wallet route inspector at N=25–80. The live tab runs paired scenarios at N=100–500, T=100–1000 using Pareto or verified Snapshot-voter VP weights. The research tab displays/downloads Tables 01–04 and Figures 01–07. Computation starts only after pressing a run button; the app stores the last run in its session. The dashboard uses the `ui-ux-pro-max` design guidance for visual hierarchy, color contrast, labels, and loading feedback.
 
 To regenerate **only Phase-4 tables and fig03–fig07** from the CSV files already present, run the final two scripts without `--phase1`:
 
@@ -49,6 +74,9 @@ These two commands do not rerun the network simulation. The `--phase1` option re
 | `results/tables/table02_paired_tests.{csv,md}` | Two-sided paired Wilcoxon tests and Holm-adjusted p-values |
 | `results/tables/table03_early_mechanism.{csv,md}` | First-50, round-0, and first-capture diagnostics |
 | `results/figures/fig01...fig07...png` | Seven 300 DPI report figures |
+| `data/snapshot_sample.csv`, `snapshot_meta.json` | Complete observed voter VP for one proposal, validation metadata and tail fit |
+| `results/raw/phase5_snapshot_*` | 30 separate empirical-VP sensitivity runs and run metadata |
+| `results/tables/table04_snapshot_sensitivity.{csv,md}` | Paired Wilcoxon tests and matched-seed descriptive comparison |
 
 The Wilcoxon correction is applied separately to each five-metric family within an experiment, initial regime, and scenario comparison. The tests omit paired NaNs and return p=1 when all differences are zero. Seed-level variation is the unit of analysis; 200 rounds from one seed are not treated as 200 independent replicates.
 
@@ -60,3 +88,6 @@ The Wilcoxon correction is applied separately to each five-metric family within 
 - The Phase-4 early diagnostics are observational. The round-level CSVs do not identify each failed cap/depth attempt or record `D`-to-`A` versus `D`-to-`C` routing. Consequently they cannot by themselves prove a particular routing mechanism caused capture.
 - `gini_active` can be zero when only one delegate is active. Read it alongside `gini_all` and `active_delegate_count`.
 - The interior saddle's `x_C` coordinate is an equilibrium coordinate, not a universal capture threshold.
+- Snapshot `vote.vp` is recorded voting power of **wallets that voted on one proposal** under that proposal's strategy. It is not a census of all eligible wallets or guaranteed raw token balances. The sampled trust graph, A/D/C labels, payoffs, and strategy evolution remain synthetic.
+- The fitted Pareto tail index uses the top 20% of observed positive VP (167 values), a continuous-Pareto MLE, a KS diagnostic and 200 seeded bootstrap replicates. It describes this sample and is **not** inserted into the simulations. In the observed sample, the largest ten VP values sum to 80.8% of total observed VP.
+- In the 10-seed healthy-start sensitivity run, Baseline and Quadratic both have mean tail capture 1.000; Quadratic improves concentration metrics but does not prevent capture in this setup. The 10 seeds and one proposal do not support a general claim about real DAO outcomes.

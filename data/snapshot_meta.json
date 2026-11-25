@@ -1,0 +1,42 @@
+{
+  "source": "https://hub.snapshot.org/graphql",
+  "space": "arbitrumfoundation.eth",
+  "proposal_id": "0x83774601c51c3d35a5247d19dcef0651cde49aafa72e5eaf6f3f263411441e17",
+  "title": "[Constitutional] AIP: Approve Release of Frozen ETH and ARB",
+  "closed_at_utc": "2026-11-16T14:30:00+00:00",
+  "retrieved_at_utc": "2026-11-25T16:29:11.616743+00:00",
+  "proposal_state": "closed",
+  "proposal_privacy": "",
+  "proposal_type": "basic",
+  "strategies": [
+    {
+      "name": "erc20-votes"
+    }
+  ],
+  "expected_votes": 832,
+  "page_size": 500,
+  "page_counts": [
+    500,
+    332
+  ],
+  "complete": true,
+  "raw_vote_rows": 832,
+  "unique_voters": 832,
+  "duplicate_voter_rows": 0,
+  "nonpositive_or_invalid_vp": 0,
+  "positive_unique_voters": 832,
+  "tail_fit": {
+    "quantile": 0.8,
+    "xmin": 243.25971653687503,
+    "n_tail": 167,
+    "alpha_hat": 0.3880115756090501,
+    "ks": 0.14199069498553185,
+    "alpha_ci95_low": 0.321719575340715,
+    "alpha_ci95_high": 0.45968775175497684,
+    "bootstrap_replicates": 200,
+    "bootstrap_seed": 20261125
+  },
+  "vp_definition": "Snapshot voting power of wallets that voted on this proposal; not all eligible wallets or raw token balances",
+  "latest_vote_rule": "largest (created, vote_id) per case-insensitive voter address",
+  "csv_sha256": "c3a56a0665389e5a6235e454e057a2f79534f63815e7f25619888e829db9d38a"
+}

@@ -1,6 +1,6 @@
 # Phase 5 design decision — observed voting power and interactive demo
 
-Status: approved technical design for implementation. Existing Phases 1–4 remain the scientific baseline. This phase adds a local interactive presentation and one explicitly limited empirical sensitivity experiment.
+Status: implemented. Existing Phases 1–4 remain the scientific baseline. This phase adds a local interactive presentation and one explicitly limited empirical sensitivity experiment. The selected closed proposal has 832 complete votes and the 30 paired runs use `healthy_start`.
 
 ## Scientific boundary
 
@@ -21,11 +21,11 @@ Seaborn is also unused and is removed from the direct dependencies. The required
 
 ## Data acquisition and estimation
 
-1. `scripts/fetch_snapshot_data.py` discovers a **closed, public, unencrypted** proposal with at least 500 distinct voters having finite `vp > 0`, preferably 500–3,000 votes so full pagination is practical. Prefer a documented ERC-20 voting-power strategy, but still label the field `vp`, not “token balance”. Never hard-code a proposal until its vote query is verified. A large Arbitrum proposal was discoverable during design, but a subsequent vote query returned HTTP 504.
+1. `scripts/fetch_snapshot_data.py` uses a verified **closed, public, unencrypted** proposal with at least 500 distinct voters having finite `vp > 0` and 600–2,500 votes so full pagination is practical. Prefer a documented ERC-20 voting-power strategy, but still label the field `vp`, not “token balance”. The selected Arbitrum proposal's vote query was verified before it became the default; a much larger proposal returned HTTP 504 during design.
 2. Retrieve **every vote of the selected proposal** with `first`/`skip` pages; record page counts and reject a partial dataset. Retry bounded transient HTTP 429/502/503/504 failures with timeout and backoff; abort with a clear error after the limit. Check GraphQL `errors`, stable proposal ID, unique voter, finite positive `vp`, and closed state. If repeat votes exist, preserve the latest vote by timestamp and document the rule.
 3. Write `data/snapshot_sample.csv` with `voter`, `vp`, `vote_id`, `created`; write `data/snapshot_meta.json` with source URL, space, proposal ID/title, close time, retrieval time, strategies, total and positive/unique vote counts, page completeness, field definition, filters, and a SHA-256 checksum. Do not fabricate a fallback “real” sample when the API fails.
 4. Fit a **descriptive upper-tail index** to positive `vp` values: set `xmin` at the empirical 80th percentile, require at least 50 tail observations, use the continuous-Pareto MLE `alpha_hat = n_tail / sum(log(vp/xmin))`, and report `xmin`, `n_tail`, a KS fit diagnostic and a seeded bootstrap 95% interval. If fit assumptions fail, report “not estimable”; empirical resampling remains available. This alpha does not automatically replace the Phase-3 Pareto assumption.
-5. `scripts/run_snapshot_calibration.py` runs N=500, T=1000, 10 paired seeds × 3 scenarios using a **single empirical positive-VP sample without replacement per seed**, normalized to sum one and shared across scenarios. The graph/strategies/seeds stay paired. Save seed-level, aggregate, metadata and optional trajectories separately as `phase5_snapshot_*`. Report paired uncertainty and descriptive comparison to Phase 3; do not attribute differences solely to the weight distribution without stating the sampling design.
+5. `scripts/run_snapshot_calibration.py` runs N=500, T=1000, `healthy_start` (0.70, 0.20, 0.10), 10 paired seeds × 3 scenarios using a **single empirical positive-VP sample without replacement per seed**, normalized to sum one and shared across scenarios. The graph/strategies/seeds stay paired. Save seed-level, aggregate, metadata and trajectories separately as `phase5_snapshot_*`. Report paired uncertainty and descriptive comparison to Phase 3; do not attribute differences solely to the weight distribution without stating the sampling design.
 
 ## Local web app
 

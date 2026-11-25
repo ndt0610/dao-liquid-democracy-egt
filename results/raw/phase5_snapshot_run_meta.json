@@ -1,0 +1,39 @@
+{
+  "source_csv_sha256": "c3a56a0665389e5a6235e454e057a2f79534f63815e7f25619888e829db9d38a",
+  "proposal_id": "0x83774601c51c3d35a5247d19dcef0651cde49aafa72e5eaf6f3f263411441e17",
+  "run_at_utc": "2026-11-25T16:32:06.975804+00:00",
+  "N": 500,
+  "rounds": 1000,
+  "regime": "healthy_start",
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+  ],
+  "scenarios": [
+    "baseline",
+    "cap_depth",
+    "quadratic"
+  ],
+  "initial_state_hash_by_seed": {
+    "0": "bea1624d172092a6e2c5d3b65c5861f537da52dd8d7c7fb0dec56a2d461a3a32",
+    "1": "a0c6d3040c7db949b4a4d47910af5a799a9bf2e7fb13db9519d8d064c850f02f",
+    "2": "6ae3f6432658009a0b11ce72e6ce9075d5af39f146687c204f03d5d16eee5130",
+    "3": "26cf8d7d1d689e6c62b1e5c08e01014b223cde095ca65e09aa1b2072f3d6b1b3",
+    "4": "9e161322e3f39dffa583f6e83df1eb73407bd2b9f67a93bcf4f7345937e69972",
+    "5": "533b8464152915a9d10a121a8a174751f25dde3a01debcbbd6b0f0fef3cb28db",
+    "6": "0f87d59c5159e2b273b6394f9c01b57a8c3fc5dd6dcb866763e72bae6020fc9c",
+    "7": "5b210edc0696f4f2be2970c3c1d5854af3b8301590f634f8b3250863c736bd44",
+    "8": "02af5c63d028dbb2cc22cc9f357f3e3ee4ba8eefb5d67113d369fc46c0921c04",
+    "9": "900377501a64b70d0378c66967d9a987a88778f12920c39488e4e8c1015f6475"
+  },
+  "elapsed_seconds": 76.22817489999579,
+  "interpretation": "Observed voter VP weights only; synthetic BA network, labels and evolutionary dynamics"
+}

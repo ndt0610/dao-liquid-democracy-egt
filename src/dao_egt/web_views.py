@@ -26,9 +26,17 @@ def delegation_figure(network: TrustNetwork, strategies: np.ndarray,
     ax.set_facecolor("#FFFFFF")
     nx.draw_networkx_edges(graph, pos, ax=ax, edge_color="#CBD5E1", width=0.65, alpha=0.34)
     delegation_edges = [(u, int(v)) for u, v in enumerate(result.delegate) if v >= 0]
-    nx.draw_networkx_edges(graph, pos, edgelist=delegation_edges, ax=ax, edge_color="#64748B",
-                           width=0.9, alpha=0.65, arrows=True, arrowsize=9,
+    nx.draw_networkx_edges(graph, pos, edgelist=delegation_edges, ax=ax, edge_color="#334155",
+                           width=1.55, alpha=0.85, arrows=True, arrowsize=14,
                            arrowstyle="-|>", node_size=100, connectionstyle="arc3,rad=0.07")
+    if selected is not None and 0 <= selected < network.n:
+        route = delegation_path(result, selected)
+        route_edges = list(zip(route, route[1:]))
+        if route_edges:
+            nx.draw_networkx_edges(graph, pos, edgelist=route_edges, ax=ax,
+                                   edge_color="#6D28D9", width=3.2, alpha=1,
+                                   arrows=True, arrowsize=20, arrowstyle="-|>",
+                                   node_size=100, connectionstyle="arc3,rad=0.07")
     weights = network.token_weights
     median_weight = max(float(np.median(weights)), 1e-12)
     sizes = (80 + 480 * np.log1p(weights / median_weight) /
@@ -45,7 +53,7 @@ def delegation_figure(network: TrustNetwork, strategies: np.ndarray,
                                label="Unresolved / stuck")
     if selected is not None and 0 <= selected < network.n:
         nx.draw_networkx_nodes(graph, pos, nodelist=[selected], node_size=[sizes[selected] + 110],
-                               node_color="none", edgecolors="#F97316", linewidths=2.8, ax=ax,
+                               node_color="none", edgecolors="#6D28D9", linewidths=2.8, ax=ax,
                                label="Selected wallet")
         ax.annotate(str(selected), pos[selected], xytext=(8, 8), textcoords="offset points",
                     fontsize=10, fontweight="bold", color="#0F172A")
@@ -76,16 +84,21 @@ def delegation_path(result: DelegationResult, start: int) -> list[int]:
 
 def trajectory_figure(records: dict[str, pd.DataFrame]):
     """Compare A/D/C evolution, concentration, and capture across scenarios."""
-    fig, axes = plt.subplots(3, 1, figsize=(11, 9), sharex=True, dpi=120)
+    fig = plt.figure(figsize=(12, 6.4), dpi=120)
+    grid = fig.add_gridspec(2, 2, width_ratios=[1.18, 1], hspace=0.35, wspace=0.24)
+    axes = [fig.add_subplot(grid[:, 0]), fig.add_subplot(grid[0, 1]), fig.add_subplot(grid[1, 1])]
     fig.patch.set_facecolor("#FFFFFF")
     for scenario, frame in records.items():
         color = SCENARIO_PALETTE[scenario]
-        axes[0].plot(frame["round"], frame.x_A_count, color=color, linewidth=1.8, label=f"{scenario} · A")
+        name = {"baseline": "Baseline", "cap_depth": "Cap + Depth", "quadratic": "Quadratic"}[scenario]
+        line_style = "--" if scenario == "cap_depth" else ":" if scenario == "quadratic" else "-"
+        axes[0].plot(frame["round"], frame.x_A_count, color=color, linewidth=1.8, label=f"{name} · A")
         axes[0].plot(frame["round"], frame.x_C_count, color=color, linewidth=1.1, linestyle="--", alpha=0.8,
-                     label=f"{scenario} · C")
-        axes[1].plot(frame["round"], frame.nakamoto, color=color, linewidth=1.5, label=scenario)
+                     label=f"{name} · C")
+        axes[1].plot(frame["round"], frame.nakamoto, color=color, linewidth=1.6,
+                     linestyle=line_style, label=name)
         axes[2].plot(frame["round"], frame.captured.rolling(25, min_periods=1).mean(),
-                     color=color, linewidth=1.5, label=scenario)
+                     color=color, linewidth=1.8, linestyle=line_style, label=name)
     for ax in axes:
         ax.grid(color="#E2E8F0", linewidth=0.7, alpha=0.8)
         ax.spines[["top", "right"]].set_visible(False)
@@ -94,10 +107,12 @@ def trajectory_figure(records: dict[str, pd.DataFrame]):
     axes[0].set_ylabel("Population share")
     axes[1].set_ylabel("Nakamoto")
     axes[2].set_ylabel("Capture · 25-round mean")
+    axes[0].set_xlabel("Round")
+    axes[1].set_xlabel("Round")
     axes[2].set_xlabel("Round")
     axes[0].set_ylim(0, 1)
-    axes[2].set_ylim(0, 1)
+    axes[2].set_ylim(-0.06, 1.08)
     fig.suptitle("Paired scenario trajectories", x=0.08, ha="left", fontsize=15,
                  fontweight="bold", color="#0F172A")
-    fig.tight_layout()
+    fig.subplots_adjust(top=0.88, bottom=0.10, left=0.08, right=0.98)
     return fig

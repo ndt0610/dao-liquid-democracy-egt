@@ -32,6 +32,8 @@ Từ thư mục gốc repo, trên Windows:
 
 Mở `http://127.0.0.1:8501`. Tab 1: ODE và simplex; Tab 2: đồ thị ủy quyền và soi đường đi; Tab 3: chạy ba kịch bản cùng seed với Pareto hoặc VP Snapshot; Tab 4: bảng và bảy hình nghiên cứu. Test trực tiếp N=80 ở Tab 2 và N=500, T=1000 ở Tab 3 đều hoàn tất.
 
+Bản chỉnh UX sau nghiệm thu: mở tab ODE và đồ thị ủy quyền thấy ngay kết quả mặc định; banner có chú giải A/D/C; ODE có preset, tooltip và legend đầy đủ; tuyến ví được tô tím cạnh bộ soi. Tab mô phỏng đưa bảng kết quả lên trước biểu đồ và hiển thị tỷ lệ theo phần trăm. Tab bằng chứng tách 150 lượt giả lập khỏi 30 lượt dùng VP Snapshot, giới hạn kích thước hình và cho tải CSV/PNG gốc. Các bảng tóm tắt là lớp hiển thị, dữ liệu nghiên cứu gốc không bị sửa.
+
 Lệnh tái lập dữ liệu và thí nghiệm:
 
 ```powershell

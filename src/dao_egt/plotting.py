@@ -8,6 +8,7 @@ from pathlib import Path
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.lines import Line2D
 import numpy as np
 import pandas as pd
 
@@ -83,8 +84,20 @@ def plot_simplex(ax: plt.Axes, p: ModelParams, title: str, legend: bool = False)
     _equilibria(ax, p, legend)
     ax.set_title(title, fontsize=11, pad=9)
     if legend:
-        ax.legend(loc="lower center", bbox_to_anchor=(0.5, -0.075), ncol=3,
-                  frameon=False, fontsize=8)
+        handles = [
+            Line2D([], [], marker="o", linestyle="none", markerfacecolor="#178354",
+                   markeredgecolor="white", markersize=9, label="ESS probe (if present)"),
+            Line2D([], [], marker="o", linestyle="none", markerfacecolor="#3f86a8",
+                   markeredgecolor="white", markersize=9, label="LASE (if present)"),
+            Line2D([], [], marker="x", linestyle="none", color="#bb4938",
+                   markersize=9, label="Unstable / saddle"),
+            Line2D([], [], color="#82939a", linewidth=1.5, label="Direction field"),
+        ]
+        for initial, color in zip(HIGHLIGHT_STARTS, ("#2767a9", "#ce7a24", "#9b4aa1")):
+            handles.append(Line2D([], [], color=color, linewidth=2,
+                                  label=f"Start A/D/C={initial[0]:.2f}/{initial[1]:.2f}/{initial[2]:.2f}"))
+        ax.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.5, -0.06),
+                  ncol=2, frameon=False, fontsize=7.5)
 
 
 def save_phase_figures(directory: str | Path, p: ModelParams = ModelParams()) -> tuple[Path, Path]:
@@ -95,7 +108,6 @@ def save_phase_figures(directory: str | Path, p: ModelParams = ModelParams()) ->
 
     fig, ax = plt.subplots(figsize=(8, 7))
     plot_simplex(ax, p, "Default parameters: three-strategy replicator dynamics", legend=True)
-    fig.text(0.5, 0.03, "Green: numerical ESS probe   |   Red: unstable / saddle", ha="center", fontsize=8)
     fig.savefig(first, dpi=300, bbox_inches="tight")
     plt.close(fig)
 

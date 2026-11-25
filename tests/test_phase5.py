@@ -97,14 +97,15 @@ def test_app_boots_with_four_lazy_tabs():
     assert not app.exception
     assert [tab.label for tab in app.tabs] == ["ODE & simplex", "Delegation graph",
                                                 "Live simulation", "Research results"]
-    assert len(app.button) == 1  # Only the active analytical tab renders.
+    assert len(app.button) == 4  # Three presets and the compute button in the active tab.
+    assert len(app.metric) == 1  # The default analytical state is visible immediately.
 
 
 def test_ode_view_recomputes_and_missing_sample_is_explicit(tmp_path, monkeypatch):
     import app as dashboard
 
     ode = AppTest.from_string("import app\napp.ode_tab()", default_timeout=60).run()
-    ode.button[0].click().run()
+    ode.button(key="ode_run").click().run()
     assert not ode.exception and len(ode.metric) == 1
     assert int(ode.metric[0].value) >= 1
     monkeypatch.setattr(dashboard, "ROOT", tmp_path)
@@ -117,7 +118,8 @@ def test_delegation_view_one_round_and_node_inspector():
     app.button[0].click().run()
     assert not app.exception
     assert len(app.metric) == 5
-    assert "Wallet 0" in [item.value for item in app.subheader]
+    assert "Soi đường đi theo ví" in [item.value for item in app.subheader]
+    assert "-1" not in app.dataframe[0].value["Đại biểu cuối"].astype(str).values
 
 
 def test_live_view_small_paired_run_and_research_table():

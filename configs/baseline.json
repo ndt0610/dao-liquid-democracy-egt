@@ -1,0 +1,9 @@
+{
+  "scenario": "baseline",
+  "vote_weight": "token",
+  "B": 2.0, "L": 3.0, "R": 2.5, "rho": 0.25,
+  "c_v": 0.40, "c_d": 0.05, "c_k": 0.60, "l_d": 0.60,
+  "pareto_alpha": 1.25, "gamma": 0.90, "alpha": 1.50, "eta": 1.00,
+  "q": 0.10, "omega": 0.10, "beta": 2.0, "mu_net": 0.005,
+  "power_cap_ratio": 0.10, "max_depth": 2
+}

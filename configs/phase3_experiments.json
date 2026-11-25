@@ -1,0 +1,9 @@
+{
+  "max_workers": 4,
+  "experiments": [
+    {"experiment": "main", "n": 500, "rounds": 1000, "n_seeds": 20,
+     "init_regimes": ["healthy_start", "apathy_high"]},
+    {"experiment": "robust_n1000", "n": 1000, "rounds": 1000, "n_seeds": 10,
+     "init_regimes": ["apathy_high"]}
+  ]
+}

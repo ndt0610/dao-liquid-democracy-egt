@@ -95,8 +95,8 @@ def test_phase5_artifacts_are_separate_from_phase3():
 def test_app_boots_with_four_lazy_tabs():
     app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=30).run()
     assert not app.exception
-    assert [tab.label for tab in app.tabs] == ["ODE & simplex", "Delegation graph",
-                                                "Live simulation", "Research results"]
+    assert [tab.label for tab in app.tabs] == ["ODE và tam giác", "Mạng ủy quyền",
+                                                "Mô phỏng sống", "Kết quả nghiên cứu"]
     assert len(app.button) == 4  # Three presets and the compute button in the active tab.
     assert len(app.metric) == 1  # The default analytical state is visible immediately.
 
@@ -110,7 +110,7 @@ def test_ode_view_recomputes_and_missing_sample_is_explicit(tmp_path, monkeypatc
     assert int(ode.metric[0].value) >= 1
     monkeypatch.setattr(dashboard, "ROOT", tmp_path)
     sample, meta, error = dashboard.empirical_sample()
-    assert sample is None and meta is None and "No verified" in error
+    assert sample is None and meta is None and "Chưa có mẫu" in error
 
 
 def test_delegation_view_one_round_and_node_inspector():

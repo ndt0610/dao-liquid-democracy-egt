@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import json
 import sys
+import time
 from dataclasses import replace
 from pathlib import Path
 
-import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import streamlit as st
@@ -16,34 +16,38 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "src"))
 
 from dao_egt.delegation_graph import A, C, run_delegation_round  # noqa: E402
-from dao_egt.math_model import ModelParams, find_equilibria_and_stability  # noqa: E402
+from dao_egt.math_model import ModelParams, find_equilibria_and_stability, integrate_trajectory  # noqa: E402
 from dao_egt.metrics import voting_metrics  # noqa: E402
-from dao_egt.plotting import plot_simplex  # noqa: E402
+from dao_egt.simulation import outcome_from_votes  # noqa: E402
 from dao_egt.simulation import (INITIAL_REGIMES, SimulationParams, paired_initial_state,
                                 simulate_run)  # noqa: E402
 from dao_egt.snapshot_data import verify_saved_sample  # noqa: E402
 from dao_egt.snapshot_sensitivity import paired_observed_state  # noqa: E402
-from dao_egt.web_views import delegation_figure, delegation_path, trajectory_figure  # noqa: E402
+from dao_egt.web_views import delegation_path  # noqa: E402
+from web_charts import (live_figures, network_figure, paired_seeds_figure, round_bars,
+                        simplex_figure)  # noqa: E402
 
 SCENARIOS = ("baseline", "cap_depth", "quadratic")
-SCENARIO_NAMES = {"baseline": "Baseline", "cap_depth": "Cap + Depth", "quadratic": "Quadratic"}
+SCENARIO_NAMES = {"baseline": "Cơ bản", "cap_depth": "Giới hạn + độ sâu",
+                  "quadratic": "Căn bậc hai"}
 FIGURES = {
-    "01 · ODE simplex": "fig01_simplex_default.png",
-    "02 · ODE sensitivity": "fig02_simplex_sweep_alpha.png",
-    "03 · Basin sensitivity": "fig03_ode_sensitivity_basin.png",
-    "04 · Network trajectories": "fig04_network_trajectories_main.png",
-    "05 · Paired seeds": "fig05_bimodality_paired_seeds.png",
-    "06 · Early indicators": "fig06_concentration_and_early_mechanism.png",
-    "07 · Scale robustness": "fig07_scale_robustness.png",
+    "01 · Tam giác ODE": "fig01_simplex_default.png",
+    "02 · Độ nhạy ODE": "fig02_simplex_sweep_alpha.png",
+    "03 · Độ nhạy miền hút": "fig03_ode_sensitivity_basin.png",
+    "04 · Quỹ đạo mạng": "fig04_network_trajectories_main.png",
+    "05 · Seed ghép cặp": "fig05_bimodality_paired_seeds.png",
+    "06 · Chỉ báo sớm": "fig06_concentration_and_early_mechanism.png",
+    "07 · Độ bền theo quy mô": "fig07_scale_robustness.png",
 }
 TABLES = {
-    "01 · Full summary": "table01_main_summary.csv",
-    "02 · Paired tests": "table02_paired_tests.csv",
-    "03 · Early diagnostics": "table03_early_mechanism.csv",
-    "04 · Snapshot VP sensitivity": "table04_snapshot_sensitivity.csv",
+    "01 · Tổng hợp": "table01_main_summary.csv",
+    "02 · Kiểm định ghép cặp": "table02_paired_tests.csv",
+    "03 · Chẩn đoán sớm": "table03_early_mechanism.csv",
+    "04 · Độ nhạy VP Snapshot": "table04_snapshot_sensitivity.csv",
 }
 ODE_DEFAULTS = {"ode_c_v": 0.4, "ode_alpha": 1.5, "ode_R": 2.5,
-                "ode_l_d": 0.6, "ode_gamma": 0.9}
+                "ode_l_d": 0.6, "ode_gamma": 0.9, "ode_start_a": 0.7,
+                "ode_start_c": 0.1}
 ODE_PRESETS = {
     "Mặc định": ODE_DEFAULTS,
     "Chi phí bỏ phiếu cao": {**ODE_DEFAULTS, "ode_c_v": 0.7},
@@ -53,14 +57,26 @@ REGIME_NAMES = {
     "healthy_start": "Khởi đầu khỏe · A 70% / D 20% / C 10%",
     "apathy_high": "Thờ ơ cao · A 25% / D 55% / C 20%",
 }
+METRIC_NAMES = {
+    "tail_capture_rate": "Thâu tóm hậu kỳ",
+    "tail_mean_x_A_count": "Tỷ lệ A hậu kỳ",
+    "tail_mean_nakamoto": "Nakamoto hậu kỳ",
+    "tail_mean_gini_all": "Gini hậu kỳ",
+    "tail_mean_shannon_entropy_norm": "Entropy hậu kỳ",
+    "capture_rate": "Tỷ lệ thâu tóm",
+    "active_A_share": "Tỷ lệ A hoạt động",
+    "nakamoto": "Nakamoto",
+    "gini_all": "Gini toàn mạng",
+    "entropy_norm": "Entropy chuẩn hóa",
+}
 FIGURE_INSIGHTS = {
-    "01 · ODE simplex": "Điểm khởi đầu khác nhau có thể đi về các vùng cân bằng khác nhau.",
-    "02 · ODE sensitivity": "Thay sức hút ủy quyền của phe C làm biến đổi trường động lực.",
-    "03 · Basin sensitivity": "Tỷ lệ vùng đi tới thâu tóm nhạy với tham số; đây là ước lượng lưới hữu hạn.",
-    "04 · Network trajectories": "Trung vị và khoảng tứ phân vị cho thấy khác biệt giữa các seed.",
-    "05 · Paired seeds": "Quadratic có hiện tượng phân cực giữa các seed; trung bình che khuất hai nhánh.",
-    "06 · Early indicators": "Chỉ số 50 vòng đầu mô tả diễn biến, chưa chứng minh cơ chế nhân quả.",
-    "07 · Scale robustness": "So sánh N=500 và N=1000 cần đọc cùng số seed và điều kiện đầu.",
+    "01 · Tam giác ODE": "Điểm khởi đầu khác nhau có thể đi về các vùng cân bằng khác nhau.",
+    "02 · Độ nhạy ODE": "Thay sức hút ủy quyền của phe C làm biến đổi trường động lực.",
+    "03 · Độ nhạy miền hút": "Tỷ lệ vùng đi tới thâu tóm nhạy với tham số; đây là ước lượng lưới hữu hạn.",
+    "04 · Quỹ đạo mạng": "Trung vị và khoảng tứ phân vị cho thấy khác biệt giữa các seed.",
+    "05 · Seed ghép cặp": "Quy tắc căn bậc hai có kết quả phân cực giữa các seed; trung bình che khuất hai nhánh.",
+    "06 · Chỉ báo sớm": "Chỉ số 50 vòng đầu mô tả diễn biến, chưa chứng minh cơ chế nhân quả.",
+    "07 · Độ bền theo quy mô": "So sánh N=500 và N=1000 cần đọc cùng số seed và điều kiện đầu.",
 }
 
 
@@ -83,6 +99,11 @@ def style() -> None:
     .lab-glossary-item { background:#FFFFFF; border:1px solid #CBD5E1; border-radius:10px;
       padding:9px 12px; color:#334155; font-size:.9rem; line-height:1.4; }
     .lab-glossary-item b { color:#0F172A; }
+    .lab-steps { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px;
+      margin:6px 0 12px; }
+    .lab-step { background:#FFFFFF; border:1px solid #CBD5E1; border-radius:10px;
+      padding:10px 12px; color:#334155; font-size:.88rem; line-height:1.4; }
+    .lab-step b { display:block; color:#0F172A; margin-bottom:4px; }
     .lab-chip { display:inline-block; border-radius:999px; padding:3px 9px; font-weight:700;
       font-size:.76rem; letter-spacing:.02em; margin-left:3px; }
     .lab-chip-safe { background:#DCFCE7; color:#14532D; }
@@ -99,7 +120,7 @@ def style() -> None:
     @media (max-width:640px) { .block-container { padding: .8rem 1rem 2rem; }
       .lab-hero { padding:16px 17px; } .lab-hero h1 { font-size:1.5rem; }
       .lab-glossary { grid-template-columns:1fr; gap:5px; }
-      .lab-glossary-item { padding:7px 10px; } }
+      .lab-glossary-item { padding:7px 10px; } .lab-steps { grid-template-columns:1fr 1fr; } }
     @media (prefers-reduced-motion:reduce) { button { transition:none; } }
     </style>
     """, unsafe_allow_html=True)
@@ -116,23 +137,32 @@ def header() -> None:
       <div class="lab-glossary-item"><b style="color:#9D477B">C · Colluding</b> — nhóm thông đồng tìm cách vượt 50% phiếu.</div>
     </div>""",
                 unsafe_allow_html=True)
+    with st.expander("Hiểu mô hình trong 30 giây", expanded=False):
+        st.markdown("""<div class="lab-steps">
+          <div class="lab-step"><b>1 · Ủy quyền</b>Ví D chọn láng giềng tin cậy; C có sức hút theo hệ số α trong quy tắc chọn đại biểu.</div>
+          <div class="lab-step"><b>2 · Kiểm phiếu</b>Sau khi đủ túc số, C thắng nếu phiếu C vượt 50% tổng phiếu A+C đã được kiểm.</div>
+          <div class="lab-step"><b>3 · Tính lời/lỗ</b>A trả chi phí cᵥ; D có thể chịu thiệt hại khi phiếu không tới A; C hưởng R khi thâu tóm.</div>
+          <div class="lab-step"><b>4 · Đổi chiến lược</b>Một phần cử tri so lời/lỗ với láng giềng qua quy tắc Fermi rồi có thể đổi nhóm.</div>
+        </div>""", unsafe_allow_html=True)
+        st.caption("LASE: ổn định cục bộ; ESS số: phép thử hữu hạn. Nakamoto: số đại biểu ít nhất "
+                   "để vượt nửa quyền phiếu. Gini: mức bất bình đẳng quyền phiếu, từ 0 đến gần 1.")
 
 
 def empirical_sample() -> tuple[pd.DataFrame | None, dict | None, str | None]:
     csv_path = ROOT / "data" / "snapshot_sample.csv"
     meta_path = ROOT / "data" / "snapshot_meta.json"
     if not csv_path.exists() or not meta_path.exists():
-        return None, None, "No verified Snapshot sample is available yet."
+        return None, None, "Chưa có mẫu VP Snapshot đã được kiểm tra."
     try:
         sample = verify_saved_sample(csv_path, meta_path)
         meta = json.loads(meta_path.read_text(encoding="utf-8"))
         return sample, meta, None
     except (OSError, ValueError, KeyError, json.JSONDecodeError) as exc:
-        return None, None, f"Snapshot sample validation failed: {exc}"
+        return None, None, f"Kiểm tra mẫu Snapshot thất bại: {exc}"
 
 
 def ode_tab() -> None:
-    st.markdown('<div class="lab-kicker">01 / Analytical model</div>', unsafe_allow_html=True)
+    st.markdown('<div class="lab-kicker">01 / Mô hình giải tích</div>', unsafe_allow_html=True)
     st.header("Mô hình ODE và tam giác 2-simplex")
     st.caption("Mỗi điểm trong tam giác là một tỷ lệ A/D/C. Tham số thay đổi có thể làm đổi số điểm cân bằng.")
     for key, value in ODE_DEFAULTS.items():
@@ -157,25 +187,54 @@ def ode_tab() -> None:
                               key="ode_l_d", help="Thiệt hại D chịu nếu phiếu không tới được đại biểu A.")
         gamma = cols[1].slider("Tỷ lệ tham gia · γ", 0.1, 1.0, step=0.02,
                                key="ode_gamma", help="Xác suất một cử tri D tham gia quá trình ủy quyền.")
+        initial_cols = st.columns(2)
+        start_a = initial_cols[0].slider("Tỷ lệ A ban đầu", 0.0, 1.0, step=0.01,
+                                         key="ode_start_a", help="Tỷ lệ nhóm A tại điểm khởi đầu tự chọn.")
+        start_c = initial_cols[1].slider("Tỷ lệ C ban đầu", 0.0, 1.0, step=0.01,
+                                         key="ode_start_c", help="D được tính tự động bằng 1 − A − C.")
         run = st.form_submit_button("Tính lại trường động lực", type="primary", key="ode_run")
+    valid_start = start_a + start_c <= 1 + 1e-9
+    if not valid_start:
+        st.error("Tỷ lệ A + C phải không vượt 100%. Hãy giảm một trong hai thanh rồi tính lại.")
+        return
     if run or selected_preset or "ode_result" not in st.session_state:
         params = replace(ModelParams(), c_v=c_v, alpha=alpha, R=reward, l_d=loss, gamma=gamma)
-        with st.spinner("Solving the nonlinear field…"):
+        initial = (float(start_a), float(max(0, 1 - start_a - start_c)), float(start_c))
+        with st.spinner("Đang giải trường động lực…"):
+            started = time.perf_counter()
             equilibria = find_equilibria_and_stability(params)
-            fig, ax = plt.subplots(figsize=(8.8, 7.6), dpi=120)
-            plot_simplex(ax, params, "Trường động lực với tham số đang chọn", legend=True)
-            st.session_state["ode_result"] = (fig, equilibria, params)
-    fig, equilibria, params = st.session_state["ode_result"]
+            fig = simplex_figure(params, equilibria, initial)
+            _, custom_path = integrate_trajectory(initial, params, t_end=120, num_points=350)
+            st.session_state["ode_result"] = (fig, equilibria, params, initial,
+                                               custom_path[-1], time.perf_counter() - started)
+    if "ode_result" not in st.session_state:
+        return
+    fig, equilibria, params, initial, destination, elapsed = st.session_state["ode_result"]
+    safe_lase = [eq for eq in equilibria if eq.is_lase and eq.x_C < 0.5]
+    capture_lase = [eq for eq in equilibria if eq.is_lase and eq.x_C > 0.9]
+    if safe_lase and capture_lase:
+        regime_text = "Có ít nhất hai điểm hút cục bộ: một phía A/D và một phía C. Kết cục phụ thuộc điểm khởi đầu."
+    elif capture_lase:
+        regime_text = "Có điểm hút cục bộ gần đỉnh C; danh sách nghiệm số chưa đủ chứng minh mọi điểm khởi đầu đều tới C."
+    elif safe_lase:
+        regime_text = "Có điểm hút cục bộ phía A/D; chưa thể suy ra mọi điểm khởi đầu đều an toàn."
+    else:
+        regime_text = "Chưa thấy điểm hút cục bộ thuộc hai nhóm trên trong các nghiệm số vừa tìm."
+    st.markdown(f"<div class='lab-note'><b>Chẩn đoán từ lần tính này:</b> {regime_text} "
+                f"Quỹ đạo tự chọn đi tới A={destination[0]:.1%}, D={destination[1]:.1%}, "
+                f"C={destination[2]:.1%} sau thời gian mô hình 120. "
+                f"Tính trực tiếp trong {elapsed * 1000:.0f} ms.</div>", unsafe_allow_html=True)
     left, right = st.columns([1.35, 1])
     with left:
-        st.pyplot(fig, width="stretch", bbox_inches="tight")
-        st.caption("Mũi tên xám chỉ hướng thay đổi; ba đường màu là ba điều kiện đầu ghi trong chú giải.")
+        st.plotly_chart(fig, width="stretch", key="ode_plot", config={"displaylogo": False})
+        st.caption("Rê chuột để xem A/D/C; kéo vùng để phóng to; bấm chú giải để ẩn/hiện quỹ đạo.")
     with right:
         st.metric("Điểm cân bằng tìm thấy", len(equilibria),
                   help="Số nghiệm số có thể đổi khi bạn chỉnh tham số; không cố định bằng 6.")
-        frame = pd.DataFrame([{"Loại": eq.kind, "A": f"{eq.x_A:.3f}", "D": f"{eq.x_D:.3f}",
+        frame = pd.DataFrame([{"Loại": {"vertex": "Đỉnh", "edge": "Cạnh", "interior": "Nội miền"}[eq.kind],
+                               "A": f"{eq.x_A:.3f}", "D": f"{eq.x_D:.3f}",
                                "C": f"{eq.x_C:.3f}", "LASE": "Có" if eq.is_lase else "Không",
-                               "ESS số": "Có" if eq.is_ess else "Không", "Residual": f"{eq.residual:.1e}"}
+                               "ESS số": "Có" if eq.is_ess else "Không", "Sai số dư": f"{eq.residual:.1e}"}
                               for eq in equilibria])
         st.dataframe(frame, width="stretch", hide_index=True, height=350)
         st.markdown('<div class="lab-note"><b>Cách đọc:</b> LASE là ổn định cục bộ theo Jacobian. '
@@ -184,7 +243,7 @@ def ode_tab() -> None:
 
 
 def network_tab() -> None:
-    st.markdown('<div class="lab-kicker">02 / Delegation explorer</div>', unsafe_allow_html=True)
+    st.markdown('<div class="lab-kicker">02 / Khám phá ủy quyền</div>', unsafe_allow_html=True)
     st.header("Một vòng ủy quyền, nhìn rõ đường đi")
     st.caption("Cỡ nút là tỷ trọng token giả lập. Đường xám nhạt là quan hệ tin cậy; mũi tên đậm là ủy quyền đã chọn.")
     with st.form("network_form"):
@@ -192,17 +251,20 @@ def network_tab() -> None:
         n = c1.slider("Số ví", 25, 80, 45, 1, help="Mạng nhỏ giúp nhìn được từng tuyến ủy quyền.")
         scenario = c2.selectbox("Quy tắc bỏ phiếu", SCENARIOS, index=1,
                                 format_func=lambda x: SCENARIO_NAMES[x],
-                                help="Cap + Depth giới hạn quyền lực nhận ủy quyền và độ sâu chuỗi.")
+                                help="Quy tắc giới hạn quyền lực nhận ủy quyền và độ sâu chuỗi.")
         seed = c3.number_input("Seed cố định", 0, 9999, 7, 1,
                                help="Cùng seed tái tạo cùng đồ thị, trọng số và nhãn ban đầu.")
         run = st.form_submit_button("Chạy một vòng ủy quyền", type="primary", key="network_run")
     if run or "network_result" not in st.session_state:
+        started = time.perf_counter()
         network, strategies, round_seed = paired_initial_state(n, "healthy_start", int(seed))
         result = run_delegation_round(network, strategies, scenario, np.random.default_rng(round_seed))
-        st.session_state["network_result"] = (network, strategies, result, int(seed), scenario)
+        st.session_state["network_result"] = (network, strategies, result, int(seed), scenario,
+                                               time.perf_counter() - started)
         candidates = np.flatnonzero((strategies == 1) & (result.delegate >= 0))
         st.session_state["selected_wallet"] = int(candidates[0]) if len(candidates) else 0
-    network, strategies, result, seed, scenario = st.session_state["network_result"]
+        st.session_state["network_click"] = None
+    network, strategies, result, seed, scenario, elapsed = st.session_state["network_result"]
     weights = result.vp_eff
     total = result.total_vote_weight
     v_a = float(weights[strategies == A].sum()) / total
@@ -221,7 +283,36 @@ def network_tab() -> None:
                                  (f"{v_a:.1%}", f"{v_c:.1%}", f"{result.stuck_power / total:.1%}",
                                   f"{metrics.nakamoto:.0f}", f"{metrics.gini_all:.3f}"), metric_help):
         col.metric(label, value, help=help_text)
+    vote_a = float(weights[strategies == A].sum())
+    vote_c = float(weights[strategies == C].sum())
+    outcome, _, _ = outcome_from_votes(vote_a, vote_c, total)
+    outcome_name = {"capture": "phe C thâu tóm", "good": "đề xuất tốt thắng",
+                    "no_quorum": "thiếu túc số"}[outcome]
+    margin = abs(vote_a - vote_c) / max(vote_a + vote_c, 1e-12)
+    whale_delegate = int(np.argmax(weights))
+    concentration = (f"Một đại biểu nhóm {('A', 'D', 'C')[int(strategies[whale_delegate])]} "
+                     "đang giữ hơn nửa quyền phiếu hữu hiệu."
+                     if metrics.nakamoto == 1 else
+                     f"Cần ít nhất {int(metrics.nakamoto)} đại biểu để vượt nửa quyền phiếu hữu hiệu.")
+    st.markdown(f"<div class='lab-note'><b>Chẩn đoán vòng này:</b> {outcome_name.capitalize()} "
+                f"(cách biệt A–C bằng {margin:.1%} số phiếu đã kiểm). {concentration} "
+                f"Đã tính trong {elapsed * 1000:.0f} ms · Seed #{seed} · N={network.n}.</div>",
+                unsafe_allow_html=True)
     left, right = st.columns([1.5, 1])
+    selected_for_plot = int(st.session_state.get("selected_wallet", 0))
+    with left:
+        fig = network_figure(network, strategies, result, seed, selected_for_plot)
+        event = st.plotly_chart(fig, width="stretch", key="network_plot", on_select="rerun",
+                                selection_mode="points", config={"displaylogo": False})
+        points = event.selection.points if event else []
+        if points and "customdata" in points[0]:
+            data = points[0]["customdata"]
+            clicked = int(data[0] if isinstance(data, (list, tuple)) else data)
+            if st.session_state.get("network_click") != clicked:
+                st.session_state["network_click"] = clicked
+                st.session_state["selected_wallet"] = clicked
+                st.rerun()
+        st.caption("Rê chuột xem chi tiết ví; bấm một nút để chọn; kéo để di chuyển, cuộn để phóng to.")
     with right:
         st.subheader("Soi đường đi theo ví")
         delegators = np.flatnonzero((strategies == 1) & (result.delegate >= 0))
@@ -230,11 +321,15 @@ def network_tab() -> None:
         quick = st.columns(3)
         if quick[0].button("Ví D", disabled=not len(delegators), help="Chọn một ví D đã ủy quyền."):
             st.session_state["selected_wallet"] = int(delegators[0])
+            st.rerun()
         if quick[1].button("Bị kẹt", disabled=not len(stuck_nodes), help="Chọn một ví có root = −1."):
             st.session_state["selected_wallet"] = int(stuck_nodes[0])
+            st.rerun()
         if quick[2].button("Cá mập", help="Chọn ví có trọng số token lớn nhất."):
             st.session_state["selected_wallet"] = whale
-        selected = st.number_input("Mã ví cần soi", 0, network.n - 1, 0, 1, key="selected_wallet",
+            st.rerun()
+        selected = st.number_input("Mã ví cần soi", min_value=0, max_value=network.n - 1,
+                                   step=1, key="selected_wallet",
                                    help="Có thể nhập mã ví bất kỳ trong mạng để xem tuyến ủy quyền.")
         route = delegation_path(result, int(selected))
         st.markdown(f"**Ví {selected} · Nhóm {('A', 'D', 'C')[int(strategies[selected])]}**")
@@ -245,11 +340,6 @@ def network_tab() -> None:
         depth_label = "—" if result.depth[selected] == -1 else str(int(result.depth[selected]))
         st.write(f"Đại biểu cuối: **{root_label}** · Độ sâu: **{depth_label}**")
         st.caption("'Chưa phân giải' có thể do không tham gia, chu trình, hoặc quy tắc cap/depth. Dữ liệu này không gán nguyên nhân cụ thể.")
-    with left:
-        fig = delegation_figure(network, strategies, result, seed, int(selected))
-        st.pyplot(fig, width="stretch")
-        plt.close(fig)
-        st.caption("Tuyến tím là đường đi của ví đang soi; vòng tím đánh dấu ví đã chọn.")
     node_table = pd.DataFrame({"Ví": np.arange(network.n),
                                "Nhóm": np.array(["A", "D", "C"])[strategies],
                                "Token": [f"{v:.2%}" for v in network.token_weights],
@@ -264,12 +354,12 @@ def network_tab() -> None:
 
 
 def live_tab(sample: pd.DataFrame | None, meta: dict | None, sample_error: str | None) -> None:
-    st.markdown('<div class="lab-kicker">03 / Live paired experiment</div>', unsafe_allow_html=True)
+    st.markdown('<div class="lab-kicker">03 / Mô phỏng ghép cặp</div>', unsafe_allow_html=True)
     st.header("So sánh ba quy tắc từ cùng trạng thái đầu")
     st.caption("Cùng seed, đồ thị tin cậy và nhãn ban đầu. Chế độ Snapshot chỉ thay véc tơ trọng số phiếu.")
     if sample_error:
         st.info(sample_error)
-    sources = ["Synthetic Pareto"] + (["Observed Snapshot voter VP"] if sample is not None else [])
+    sources = ["Pareto giả lập"] + (["VP cử tri Snapshot"] if sample is not None else [])
     with st.form("live_form"):
         c1, c2, c3 = st.columns(3)
         source = c1.selectbox("Nguồn trọng số", sources, help="Pareto là dữ liệu giả lập; Snapshot lấy VP của những ví đã bỏ phiếu.")
@@ -281,15 +371,16 @@ def live_tab(sample: pd.DataFrame | None, meta: dict | None, sample_error: str |
         rounds = c5.slider("Số vòng", 100, 1000, 300, 50)
         run = st.form_submit_button("Chạy mô phỏng ghép cặp", type="primary")
     if run:
-        source_key = meta["csv_sha256"] if source == "Observed Snapshot voter VP" else "pareto-1.25"
+        source_key = meta["csv_sha256"] if source == "VP cử tri Snapshot" else "pareto-1.25"
         key = (source_key, regime, int(seed), n, rounds)
         if st.session_state.get("live_key") != key:
-            with st.spinner("Running paired scenarios…"):
-                if source == "Observed Snapshot voter VP":
+            with st.spinner("Đang chạy ba quy tắc từ một trạng thái đầu…"):
+                started = time.perf_counter()
+                if source == "VP cử tri Snapshot":
                     network, labels, round_seed, _ = paired_observed_state(n, regime, int(seed), sample.vp.to_numpy())
                 else:
                     network, labels, round_seed = paired_initial_state(n, regime, int(seed))
-                progress = st.progress(0, text="Preparing shared initial state")
+                progress = st.progress(0, text="Đã chuẩn bị trạng thái đầu ghép cặp")
                 records = {}
                 for index, scenario in enumerate(SCENARIOS, start=1):
                     params_config = json.loads((ROOT / "configs" / f"{scenario}.json").read_text(encoding="utf-8"))
@@ -298,23 +389,31 @@ def live_tab(sample: pd.DataFrame | None, meta: dict | None, sample_error: str |
                     rows = simulate_run(network, labels, scenario, round_seed, rounds, params,
                                         experiment="web_live", init_regime=regime, seed=int(seed))
                     records[scenario] = pd.DataFrame(rows)
-                    progress.progress(index / len(SCENARIOS), text=f"{SCENARIO_NAMES[scenario]} complete")
+                    progress.progress(index / len(SCENARIOS), text=f"Đã xong {SCENARIO_NAMES[scenario]} · {index}/3")
                 progress.empty()
                 st.session_state["live_key"] = key
                 st.session_state["live_result"] = records
                 st.session_state["live_source"] = source
+                st.session_state["live_elapsed"] = time.perf_counter() - started
+                st.session_state["live_scrub_round"] = 0
     if "live_result" not in st.session_state:
         st.markdown('<div class="lab-note">Bấm chạy để tạo một bộ ba quỹ đạo mới. '
                     'Bộ 150 lượt nghiên cứu đã công bố không thay đổi.</div>', unsafe_allow_html=True)
         return
     records = st.session_state["live_result"]
     source = st.session_state["live_source"]
-    if source == "Observed Snapshot voter VP" and meta:
-        st.markdown(f"<div class='lab-note'>Observed weights: {meta['space']} · "
-                    f"{meta['positive_unique_voters']} positive voters. Trust graph, strategies and learning dynamics are simulated.</div>",
+    _, stored_regime, stored_seed, stored_n, stored_rounds = st.session_state["live_key"]
+    st.markdown(f"<div class='lab-note'><b>Đã tính trực tiếp:</b> "
+                f"{st.session_state['live_elapsed']:.2f} giây · Seed #{stored_seed} · "
+                f"N={stored_n} · T={stored_rounds} · {REGIME_NAMES[stored_regime]}.</div>",
+                unsafe_allow_html=True)
+    if source == "VP cử tri Snapshot" and meta:
+        st.markdown(f"<div class='lab-note'>Trọng số VP quan sát: {meta['space']} · "
+                    f"{meta['positive_unique_voters']} cử tri đã bỏ phiếu. "
+                    "Đồ thị, nhãn chiến lược và quá trình học vẫn là giả lập.</div>",
                     unsafe_allow_html=True)
     else:
-        st.caption("Synthetic Pareto weight source, alpha = 1.25.")
+        st.caption("Nguồn trọng số giả lập Pareto, alpha = 1.25.")
     summary = []
     for scenario, frame in records.items():
         tail = frame.tail(min(200, len(frame)))
@@ -323,42 +422,103 @@ def live_tab(sample: pd.DataFrame | None, meta: dict | None, sample_error: str |
                         "Phe A": 100 * tail.x_A_count.mean(), "Phe C": 100 * tail.x_C_count.mean(),
                         "Nakamoto": tail.nakamoto.mean(), "Gini": tail.gini_all.mean(),
                         "Vòng thiếu quorum": int((frame.quorum_met == 0).sum())})
-    st.subheader("Kết quả giai đoạn cuối")
+    st.subheader(f"Kết quả {min(200, stored_rounds)} vòng cuối")
     display = pd.DataFrame(summary)
     display.insert(2, "Mức thâu tóm", np.where(display["Thâu tóm"] >= 50,
                                               "≥50% vòng cuối", "<50% vòng cuối"))
     st.dataframe(display, width="stretch", hide_index=True,
                  column_config={name: st.column_config.NumberColumn(name, format="%.1f%%")
                                 for name in ("Thâu tóm", "Phe A", "Phe C")})
-    fig = trajectory_figure(records)
-    st.pyplot(fig, width="stretch")
-    plt.close(fig)
+    first_capture = {}
+    for scenario, frame in records.items():
+        captured_rounds = frame.loc[frame.captured.eq(1), "round"]
+        first_capture[scenario] = (f"vòng {int(captured_rounds.iloc[0])}" if len(captured_rounds)
+                                   else "không xảy ra trong lượt này")
+    st.markdown("<div class='lab-note'><b>Kết luận lượt chạy:</b> Lần thâu tóm đầu tiên — "
+                + "; ".join(f"{SCENARIO_NAMES[s]}: {first_capture[s]}" for s in SCENARIOS)
+                + ". Tỷ lệ ở bảng là trung bình giai đoạn cuối của đúng một seed, "
+                "không phải kết luận tổng thể.</div>", unsafe_allow_html=True)
+    st.subheader("Quỹ đạo tương tác")
+    figures = live_figures(records)
+    st.plotly_chart(figures[0], width="stretch", key="live_population", config={"displaylogo": False})
+    st.caption("Cùng màu là cùng quy tắc; nét liền = A, nét gạch = D, nét chấm = C. "
+               "Bấm tên quy tắc trong chú giải để ẩn hoặc hiện cả ba đường.")
+    c1, c2 = st.columns(2)
+    c1.plotly_chart(figures[1], width="stretch", key="live_nakamoto", config={"displaylogo": False})
+    c2.plotly_chart(figures[2], width="stretch", key="live_capture", config={"displaylogo": False})
+    st.subheader("Theo dõi từng vòng")
+    t = st.slider("Soi trạng thái tại vòng t", 0, stored_rounds - 1, key="live_scrub_round")
+    vote_fig, population_fig = round_bars(records, t)
+    v1, v2 = st.columns(2)
+    v1.plotly_chart(vote_fig, width="stretch", key="live_round_votes", config={"displaylogo": False})
+    v2.plotly_chart(population_fig, width="stretch", key="live_round_groups", config={"displaylogo": False})
+    outcomes = {"good": "Đề xuất tốt thắng", "capture": "Phe C thâu tóm",
+                "no_quorum": "Thiếu túc số"}
+    st.dataframe(pd.DataFrame([{"Quy tắc": SCENARIO_NAMES[s],
+                                "Kết quả vòng": outcomes[str(records[s].iloc[t].outcome)],
+                                "Phiếu A": f"{records[s].iloc[t].v_A_share:.1%}",
+                                "Phiếu C": f"{records[s].iloc[t].v_C_share:.1%}",
+                                "Chưa phân giải": f"{records[s].iloc[t].stuck_share:.1%}"}
+                               for s in SCENARIOS]), width="stretch", hide_index=True)
     st.caption("Ba quỹ đạo của một seed, không phải khoảng tin cậy hay kết quả của bộ 150 lượt.")
 
 
 def research_tab(meta: dict | None) -> None:
-    st.markdown('<div class="lab-kicker">04 / Published evidence</div>', unsafe_allow_html=True)
+    st.markdown('<div class="lab-kicker">04 / Bằng chứng đã công bố</div>', unsafe_allow_html=True)
     st.header("Bằng chứng nghiên cứu và dữ liệu tải về")
     st.caption("Hai nhánh bằng chứng độc lập: 150 lượt mô phỏng giả lập và 30 lượt nhạy cảm với VP Snapshot.")
     st.subheader("A · Nghiên cứu giả lập")
-    st.markdown('<div class="lab-note">150 lượt mô phỏng · N=500 · 1.000 vòng, cùng seed giữa ba quy tắc. '
+    st.markdown('<div class="lab-note">150 lượt mô phỏng · N=500 hoặc 1.000 · 1.000 vòng, cùng seed giữa ba quy tắc. '
                 'Đọc tỷ lệ thâu tóm theo từng trạng thái đầu và kiểm định ghép cặp.</div>',
                 unsafe_allow_html=True)
     table_options = list(TABLES)[:3]
     table_label = st.selectbox("Bảng nghiên cứu giả lập", table_options, key="research_table")
     render_research_table(table_label)
+    seed_path = ROOT / "results" / "raw" / "phase3_seed_summary.csv"
+    if seed_path.exists():
+        seed_frame = pd.read_csv(seed_path)
+        st.markdown("<div class='lab-note'><b>Ý nghĩa phát hiện:</b> Cùng seed cho ba quy tắc "
+                    "giúp nhìn ra các nhánh kết quả khác nhau; trung bình có thể che khuất "
+                    "sự phân cực giữa các seed. Đây là so sánh mô phỏng, không phải quan sát DAO thật.</div>",
+                    unsafe_allow_html=True)
+        r1, r2 = st.columns(2)
+        regime = r1.selectbox("Trạng thái đầu của hình ghép cặp", list(INITIAL_REGIMES),
+                              format_func=lambda x: REGIME_NAMES[x], key="research_regime")
+        metric = r2.selectbox("Chỉ số theo từng seed", ["tail_capture_rate", "tail_mean_nakamoto",
+                                                   "tail_mean_gini_all"],
+                              format_func=lambda x: {"tail_capture_rate": "Thâu tóm hậu kỳ",
+                                                     "tail_mean_nakamoto": "Nakamoto hậu kỳ",
+                                                     "tail_mean_gini_all": "Gini hậu kỳ"}[x],
+                              key="research_metric")
+        st.plotly_chart(paired_seeds_figure(seed_frame, regime, metric), width="stretch",
+                        key="research_seed_plot", config={"displaylogo": False})
     st.subheader("B · Độ nhạy với VP của cử tri Snapshot")
     if meta:
         fit = meta["tail_fit"]
         cols = st.columns(4)
         cols[0].metric("Cử tri quan sát", meta["positive_unique_voters"])
-        cols[1].metric("Tail index (alpha-hat)", f"{fit['alpha_hat']:.3f}" if "alpha_hat" in fit else "NA")
+        cols[1].metric("Chỉ số đuôi (alpha-hat)", f"{fit['alpha_hat']:.3f}" if "alpha_hat" in fit else "NA")
         cols[2].metric("Khoảng 95%", (f"{fit['alpha_ci95_low']:.3f}–{fit['alpha_ci95_high']:.3f}"
                                          if "alpha_hat" in fit else "NA"))
         cols[3].metric("Chỉ số KS", f"{fit['ks']:.3f}" if "alpha_hat" in fit else "NA")
         st.caption(f"Nguồn: {meta['space']} · đề xuất {meta['proposal_id']}. "
                    "Ước lượng đuôi mô tả người đã bỏ phiếu, không đi vào mô hình.")
-    render_research_table("04 · Snapshot VP sensitivity")
+    snapshot_path = ROOT / "results" / "tables" / TABLES["04 · Độ nhạy VP Snapshot"]
+    if snapshot_path.exists():
+        snapshot = pd.read_csv(snapshot_path)
+        matched = snapshot.loc[snapshot.comparison.eq("quadratic vs baseline")].set_index("metric")
+        if {"capture_rate", "nakamoto", "gini_all", "entropy_norm"}.issubset(matched.index):
+            p_capture = matched.loc["capture_rate", "holm_p"]
+            p_concentration = matched.loc[["nakamoto", "gini_all", "entropy_norm"], "holm_p"].max()
+            sample_label = (f"{meta['positive_unique_voters']} cử tri đã bỏ phiếu" if meta else "mẫu cử tri Snapshot")
+            st.markdown(f"<div class='lab-note'><b>Ý nghĩa phát hiện:</b> Trong 10 seed dùng VP "
+                        f"của {sample_label}, quy tắc căn bậc hai cải thiện Nakamoto, Gini và entropy "
+                        f"so với quy tắc cơ bản (p Holm ≤ {p_concentration:.4f}), nhưng không thấy giảm "
+                        f"thâu tóm hậu kỳ (p Holm = {p_capture:.3f}). "
+                        "Mẫu VP này tập trung mạnh; chỉ số đuôi quan sát và alpha=1.25 của "
+                        "phân phối giả lập có cách ước lượng khác nhau. Không thể quy kết chênh lệch "
+                        "kết quả chỉ do trọng số.</div>", unsafe_allow_html=True)
+    render_research_table("04 · Độ nhạy VP Snapshot")
     st.subheader("Hình từ báo cáo")
     figure_label = st.selectbox("Chọn hình", list(FIGURES), key="research_figure")
     figure_path = ROOT / "results" / "figures" / FIGURES[figure_label]
@@ -416,6 +576,13 @@ def render_research_table(table_label: str) -> None:
         if "Trạng thái đầu" in display:
             display["Trạng thái đầu"] = display["Trạng thái đầu"].map(
                 {"healthy_start": "Khởi đầu khỏe", "apathy_high": "Thờ ơ cao"})
+        if "Chỉ số" in display:
+            display["Chỉ số"] = display["Chỉ số"].map(METRIC_NAMES)
+        if "So sánh" in display:
+            display["So sánh"] = display["So sánh"].replace({
+                "quadratic vs baseline": "Căn bậc hai / cơ bản",
+                "cap_depth vs baseline": "Giới hạn + độ sâu / cơ bản",
+            })
         formatted = display.style
         if "Ý nghĩa 5%" in display:
             formatted = formatted.map(
@@ -425,7 +592,12 @@ def render_research_table(table_label: str) -> None:
                      column_config={name: st.column_config.NumberColumn(name, format="%.4f")
                                     for name in ("Chênh lệch TB", "p Holm") if name in display})
         with st.expander("Xem tất cả cột dữ liệu gốc"):
-            st.dataframe(frame, width="stretch", hide_index=True, height=320)
+            selected_columns = st.multiselect("Chọn cột muốn xem", list(frame.columns),
+                                               default=list(frame.columns[:6]),
+                                               key=f"raw_columns_{table_path.stem}")
+            if selected_columns:
+                st.dataframe(frame[selected_columns], width="stretch", hide_index=True,
+                             height=320)
         st.download_button("Tải dữ liệu CSV", table_path.read_bytes(), file_name=table_path.name,
                            mime="text/csv")
         md_path = table_path.with_suffix(".md")
@@ -443,7 +615,7 @@ def main() -> None:
     style()
     header()
     sample, meta, error = empirical_sample()
-    tabs = st.tabs(["ODE & simplex", "Delegation graph", "Live simulation", "Research results"],
+    tabs = st.tabs(["ODE và tam giác", "Mạng ủy quyền", "Mô phỏng sống", "Kết quả nghiên cứu"],
                    key="workspace_tabs", on_change="rerun")
     if tabs[0].open:
         with tabs[0]:

@@ -4,7 +4,7 @@ This Python project connects a smooth three-strategy replicator model to a 1000-
 
 ## Reproduce on Windows with Python 3.12
 
-Run from the repository root. The seven pinned direct dependencies were installed from wheels and checked in a clean Python 3.12 environment on Windows. Streamlit is prepared for Phase 5; EGTTools and Seaborn were removed because the repository does not call them.
+Run from the repository root. The eight pinned direct dependencies were installed from wheels and checked in a clean Python 3.12 environment on Windows. Streamlit and Plotly serve the local interactive app; Matplotlib remains for report figures.
 
 ```powershell
 py -3.12 -m venv .venv
@@ -49,7 +49,7 @@ Open the local dashboard:
 .\.venv\Scripts\streamlit.exe run app.py --server.address 127.0.0.1
 ```
 
-Open the displayed `http://127.0.0.1:8501` URL. The four lazily rendered tabs are **ODE & simplex**, **Delegation graph**, **Live simulation**, and **Research results**. The ODE tab immediately shows the default field and equilibrium diagnostics, with three parameter presets. The graph tab immediately draws one simulated round at N=45 and places its selected-wallet route inspector beside the figure; quick picks select a delegator, unresolved wallet, or largest wallet. The live tab runs paired scenarios at N=100–500, T=100–1000 using Pareto or verified Snapshot-voter VP weights and puts the summary ahead of the trajectories. The research tab separates the 150-run synthetic study from the 30-run Snapshot-voter-VP sensitivity study, shows Tables 01–04 and Figures 01–07, and provides CSV/PNG downloads. Live simulation starts when its run button is pressed and is stored in the session. The interface follows the `ui-ux-pro-max` and `ui-ux-designer` skill guidance for hierarchy, accessible labels, contextual explanations, and compact charts.
+Open the displayed `http://127.0.0.1:8501` URL. The four lazily rendered tabs are **ODE và tam giác**, **Mạng ủy quyền**, **Mô phỏng sống**, and **Kết quả nghiên cứu**. The ODE tab immediately shows an interactive Plotly simplex, equilibrium diagnostics, three presets, and a user-chosen initial A/C share (D is the remainder). The graph tab shows one simulated round at N=45, hoverable wallet details, point selection, and a route inspector. The live tab runs paired scenarios at N=100–500 and T=100–1000, with three zoomable trajectory charts and a scrubber that reads any saved round without rerunning the simulation. The research tab separates the 150-run synthetic study from the 30-run Snapshot-voter-VP sensitivity study, includes an interactive paired-seed chart, and retains Tables 01–04 and the seven report PNG downloads. Automatic Vietnamese findings are derived from the current calculation or saved tables and state their scientific limits. See [`results/tables/PHASE5_2_HANDOFF.md`](results/tables/PHASE5_2_HANDOFF.md) for the interaction and verification notes.
 
 To regenerate **only Phase-4 tables and fig03–fig07** from the CSV files already present, run the final two scripts without `--phase1`:
 

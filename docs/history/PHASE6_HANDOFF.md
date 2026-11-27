@@ -16,7 +16,7 @@
 | 50 vòng đầu: D→C qua ứng viên sau | 0 | 0 | 0,0248 | 0,0364 | 0,0361 |
 | Hậu kỳ: tỷ lệ thâu tóm | 0,9805 | 0,6000 | 0,9983 | 0,9825 | 0,9870 |
 
-No-delegation giảm thâu tóm hậu kỳ rất rõ ở `healthy_start` (0,02475 so với 0,94775; $p_{Holm}=0,000321$). Ở `apathy_high`, chênh lệch -0,3805 **chưa qua Holm** ($p_{Holm}=0,1016$). Cap+depth có fallback sang C và ít phiếu kẹt hơn baseline trong 50 vòng đầu, nhưng chênh lệch thâu tóm sớm/hậu kỳ không có bằng chứng thống kê sau Holm. Không thể gán từng phiếu được cứu khỏi chu trình baseline vì lựa chọn ngẫu nhiên từng nút chưa được ghép phản thực. Các số chi tiết, SD, trung vị, IQR và từng phép thử ở [Bảng 05](table05_mechanism_ablation.md).
+No-delegation giảm thâu tóm hậu kỳ rất rõ ở `healthy_start` (0,02475 so với 0,94775; $p_{Holm}=0,000321$). Ở `apathy_high`, chênh lệch -0,3805 **chưa qua Holm** ($p_{Holm}=0,1016$). Cap+depth có fallback sang C và ít phiếu kẹt hơn baseline trong 50 vòng đầu, nhưng chênh lệch thâu tóm sớm/hậu kỳ không có bằng chứng thống kê sau Holm. Không thể gán từng phiếu được cứu khỏi chu trình baseline vì lựa chọn ngẫu nhiên từng nút chưa được ghép phản thực. Các số chi tiết, SD, trung vị, IQR và từng phép thử ở [Bảng 05](../../results/tables/table05_mechanism_ablation.md).
 
 ## Độ nhạy bất bình đẳng (Bảng 06, Hình 09)
 
@@ -27,7 +27,7 @@ No-delegation giảm thâu tóm hậu kỳ rất rõ ở `healthy_start` (0,0247
 | Pareto 0,80 | 0,850 | +48,18 | -0,2205 | -0,4830 | 0,03125 |
 | VP Snapshot | 0,986 | +2,516 | -0,0572 | 0 | 1,0000 |
 
-Điểm Pareto 0,80 cho thấy phân tán quyền lực và chống thâu tóm **cùng cải thiện**, còn điểm Snapshot cho thấy **tách rời**. Không có đường suy giảm đơn điệu hoặc ngưỡng liên tục được xác định. Độ lệch giữa $\hat\alpha=0,388$ của phần đuôi VP Snapshot và các alpha Pareto tổng hợp không phải phép so sánh cùng bộ sinh. [Bảng 06](table06_decoupling_boundary.md) chứa p Holm cho đủ bốn chỉ số.
+Điểm Pareto 0,80 cho thấy phân tán quyền lực và chống thâu tóm **cùng cải thiện**, còn điểm Snapshot cho thấy **tách rời**. Không có đường suy giảm đơn điệu hoặc ngưỡng liên tục được xác định. Độ lệch giữa $\hat\alpha=0,388$ của phần đuôi VP Snapshot và các alpha Pareto tổng hợp không phải phép so sánh cùng bộ sinh. [Bảng 06](../../results/tables/table06_decoupling_boundary.md) chứa p Holm cho đủ bốn chỉ số.
 
 ## Nhận định → Bằng chứng → Giới hạn
 

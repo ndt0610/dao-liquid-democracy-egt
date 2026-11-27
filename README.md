@@ -1,8 +1,44 @@
-# Evolutionary Dynamics of Voter Apathy and Collusion in Liquid Democracy DAO Governance
+# DAO Governance Lab
 
-This Python project connects a smooth three-strategy replicator model to a 1000-round liquid-democracy network simulation. The equations, delegation rules, and phase addenda are in [`MATH_SPEC.md`](MATH_SPEC.md). Phase 4 analyzes saved CSV data and renders seven 300 DPI figures. Phase 5 adds a four-tab local Streamlit dashboard and a separate Snapshot-voter-VP-informed sensitivity experiment, following [`PHASE5_DESIGN.md`](PHASE5_DESIGN.md).
+**Quyền lực, ủy quyền và thâu tóm trong quản trị DAO** — nghiên cứu thực nghiệm nối mô hình trò chơi tiến hóa ba chiến lược với mô phỏng mạng ủy quyền và giao diện khám phá kết quả.
 
-The scientific synthesis and claim/evidence/limitation matrix are in the Vietnamese [REPORT.md](REPORT.md). Phase 6 adds paired mechanism ablations and a four-level inequality sensitivity study. Phase 6.1 displays their locked tables and figures in the app without changing the simulation core; see the [handoff](results/tables/PHASE6_1_HANDOFF.md).
+![Giao diện chính của DAO Governance Lab](docs/images/dao-overview.png)
+
+> **Phạm vi bằng chứng:** Mô hình hành vi, mạng tin cậy, chiến lược A/D/C và quá trình thâu tóm đều **giả lập**. Dữ liệu quan sát chỉ là `vote.vp` của **832 ví đã bỏ phiếu trong một đề xuất Snapshot**; đó không phải toàn bộ cử tri đủ điều kiện, số dư token gốc hay bằng chứng thông đồng thực tế.
+
+## Câu hỏi nghiên cứu và kết quả chính
+
+Khi cử tri có thể tự bỏ phiếu (**A**), ủy quyền (**D**) hoặc tham gia nhóm thâu tóm trong mô hình (**C**), quy tắc ủy quyền thay đổi đường đi của quyền phiếu và kết cục ra sao? Dự án kết hợp ODE replicator trên tam giác 2-simplex với mô phỏng mạng qua 1.000 vòng, so sánh theo seed ghép cặp và kiểm định thống kê.
+
+Trong cấu hình VP Snapshot đã thử, quy tắc căn bậc hai cải thiện chỉ số phân bổ quyền lực, trong khi tỷ lệ thâu tóm hậu kỳ bằng **1,000** ở cả baseline và căn bậc hai trên 10 seed. Đó là hiện tượng **chỉ số tập trung và thâu tóm tách rời trong mô phỏng cụ thể**, không phải dự đoán kết cục của DAO thật. Xem [báo cáo và ma trận luận điểm–bằng chứng–giới hạn](REPORT.md), [đặc tả toán](MATH_SPEC.md), [Bảng 05](results/tables/table05_mechanism_ablation.md) và [Bảng 06](results/tables/table06_decoupling_boundary.md).
+
+## Giao diện khám phá
+
+| Màn hình | Việc có thể làm |
+| --- | --- |
+| **ODE và tam giác** | Thay tham số, chọn preset, xem quỹ đạo và điểm cân bằng trên Plotly simplex. |
+| **Mạng ủy quyền** | Chạy một vòng với seed cố định, xem tuyến quyền phiếu, phiếu chưa phân giải, Gini và Nakamoto. |
+| **Mô phỏng sống** | Chạy ba kịch bản ghép cặp nhỏ để quan sát diễn biến; preset nhanh chỉ minh họa một seed. |
+| **Kết quả nghiên cứu** | Đọc bảng, hình, kiểm định và tải CSV đã lưu; kết quả Giai đoạn 6 là chỉ đọc. |
+
+![Mạng ủy quyền, chỉ số và tuyến phiếu trong giao diện](docs/images/dao-network.png)
+
+Ứng dụng **Streamlit chạy cục bộ**, không có smart contract, ví kết nối hay backend blockchain. Lớp giao diện gọi lõi mô phỏng trong `src/dao_egt/`; mở trang không tự chạy lại các batch nghiên cứu.
+
+## Công nghệ và cấu trúc
+
+| Thành phần | Công nghệ | Vai trò |
+| --- | --- | --- |
+| Mô hình và mô phỏng | Python 3.12, NumPy, SciPy, NetworkX | ODE, điểm cân bằng, đồ thị và chuyển trạng thái |
+| Phân tích và hình báo cáo | pandas, Matplotlib | Tổng hợp CSV, kiểm định, hình 300 DPI |
+| Giao diện | Streamlit, Plotly | Trang tương tác và đồ thị khám phá |
+| Kiểm thử | pytest | Bất biến mô hình, dữ liệu và ứng dụng |
+
+Phiên bản thư viện được khóa trong [requirements.txt](requirements.txt). `app.py` và `web_charts.py` là lớp trình bày; `scripts/` chứa lệnh tái lập; `configs/` lưu kịch bản; `data/` lưu mẫu Snapshot và provenance; `results/raw/`, `results/tables/`, `results/figures/` lưu bằng chứng; `docs/history/` lưu thiết kế và biên bản giai đoạn.
+
+## Tái lập và xem kết quả
+
+Phần dưới giữ đầy đủ lệnh kiểm tra và tái lập, cùng các giới hạn của từng phép suy luận. Thiết kế giao diện ban đầu ở [Phase 5 Design](docs/history/PHASE5_DESIGN.md); [biên bản Phase 6.1](docs/history/PHASE6_1_HANDOFF.md) ghi việc khóa hiện vật và checksum.
 
 ## Reproduce on Windows with Python 3.12
 
@@ -59,7 +95,7 @@ Open the local dashboard:
 .\.venv\Scripts\streamlit.exe run app.py --server.address 127.0.0.1
 ```
 
-Open the displayed `http://127.0.0.1:8501` URL and check that the page title is **DAO Governance Lab**. If port 8501 is occupied, add `--server.port 8502` to the command and open the displayed URL instead. The four lazily rendered tabs are **ODE và tam giác**, **Mạng ủy quyền**, **Mô phỏng sống**, and **Kết quả nghiên cứu**. The ODE tab shows an interactive Plotly simplex, equilibrium diagnostics and presets. The graph tab shows one simulated round and a route inspector. The live tab runs three paired scenarios at N=100–500 and T=100–1000; its quick-demo preset selects N=100 and T=100, a single illustrative seed rather than the report's 800–999 tail. The research tab presents the 150-run synthetic study, the 30-run Snapshot-voter-VP sensitivity study, and read-only Phase-6 mechanism/boundary evidence from Tables 05–06 and Figures 08–09. See [`results/tables/PHASE5_2_HANDOFF.md`](results/tables/PHASE5_2_HANDOFF.md) for earlier interaction notes.
+Open the displayed `http://127.0.0.1:8501` URL and check that the page title is **DAO Governance Lab**. If port 8501 is occupied, add `--server.port 8502` to the command and open the displayed URL instead. The four lazily rendered tabs are **ODE và tam giác**, **Mạng ủy quyền**, **Mô phỏng sống**, and **Kết quả nghiên cứu**. The ODE tab shows an interactive Plotly simplex, equilibrium diagnostics and presets. The graph tab shows one simulated round and a route inspector. The live tab runs three paired scenarios at N=100–500 and T=100–1000; its quick-demo preset selects N=100 and T=100, a single illustrative seed rather than the report's 800–999 tail. The research tab presents the 150-run synthetic study, the 30-run Snapshot-voter-VP sensitivity study, and read-only Phase-6 mechanism/boundary evidence from Tables 05–06 and Figures 08–09. See [`docs/history/PHASE5_2_HANDOFF.md`](docs/history/PHASE5_2_HANDOFF.md) for earlier interaction notes.
 
 To regenerate **only Phase-4 tables and fig03–fig07** from the CSV files already present, run the final two scripts without `--phase1`:
 
@@ -106,3 +142,7 @@ The Wilcoxon tests omit paired NaNs and return p=1 when all differences are zero
 - Snapshot `vote.vp` is recorded voting power of **wallets that voted on one proposal** under that proposal's strategy. It is not a census of all eligible wallets or guaranteed raw token balances. The sampled trust graph, A/D/C labels, payoffs, and strategy evolution remain synthetic.
 - The fitted Pareto tail index uses the top 20% of observed positive VP (167 values), a continuous-Pareto MLE, a KS diagnostic and 200 seeded bootstrap replicates. It describes this sample and is **not** inserted into the simulations. In the observed sample, the largest ten VP values sum to 80.8% of total observed VP.
 - In the 10-seed healthy-start sensitivity run, Baseline and Quadratic both have mean tail capture 1.000; Quadratic improves concentration metrics but does not prevent capture in this setup. The 10 seeds and one proposal do not support a general claim about real DAO outcomes.
+
+## Ghi nhận
+
+**Nguyễn Đình Tú** định hướng câu hỏi nghiên cứu, chọn phạm vi và nghiệm thu các giai đoạn. Việc triển khai mã, tài liệu và giao diện có sự hỗ trợ của AI. Các kết luận được giới hạn theo dữ liệu, cấu hình và kiểm định lưu trong repository.

@@ -6,6 +6,7 @@ import json
 import sys
 import time
 from dataclasses import replace
+from html import escape
 from pathlib import Path
 
 import numpy as np
@@ -69,6 +70,13 @@ METRIC_NAMES = {
     "gini_all": "Gini toàn mạng",
     "entropy_norm": "Entropy chuẩn hóa",
 }
+PHASE6_RULE_NAMES = {**SCENARIO_NAMES, "no_delegation": "Không ủy quyền",
+                     "cap_only": "Chỉ giới hạn VP", "depth_only": "Chỉ giới hạn độ sâu"}
+PHASE6_METRIC_NAMES = {"V_tot_share": "VP tham gia", "stuck_share": "VP chưa tới đích",
+                       "d_rerouted_to_c_share": "D dự phòng → C",
+                       "captured": "Thâu tóm", "x_A_count": "Chiến lược A",
+                       "nakamoto": "Nakamoto", "gini_all": "Gini toàn mạng",
+                       "shannon_entropy_norm": "Entropy chuẩn hóa"}
 FIGURE_INSIGHTS = {
     "01 · Tam giác ODE": "Điểm khởi đầu khác nhau có thể đi về các vùng cân bằng khác nhau.",
     "02 · Độ nhạy ODE": "Thay sức hút ủy quyền của phe C làm biến đổi trường động lực.",
@@ -113,6 +121,17 @@ def style() -> None:
     .lab-note { border-left:4px solid #3B82F6; background:#EFF6FF; padding:14px 18px;
       border-radius:0 10px 10px 0; color:#1E3A5F; line-height:1.5; margin:12px 0 20px; }
     .lab-source { color:#334155; font-size:.94rem; line-height:1.5; }
+    .lab-table-wrap { max-width:100%; overflow-x:auto; border:1px solid #CBD5E1;
+      border-radius:10px; background:#FFFFFF; margin:10px 0; }
+    .lab-evidence-table { width:100%; min-width:640px; table-layout:fixed;
+      border-collapse:collapse; font-size:.86rem; }
+    .lab-evidence-table th, .lab-evidence-table td { padding:9px 11px; border-bottom:1px solid #E2E8F0;
+      overflow-wrap:anywhere; }
+    .lab-evidence-table th { color:#1E3A5F; background:#EAF1FA; text-align:left; font-weight:700; }
+    .lab-evidence-table td.lab-num { text-align:right; font-family:'Fira Code',ui-monospace,monospace;
+      font-size:.82rem; white-space:nowrap; }
+    .lab-evidence-table tr:last-child td { border-bottom:0; }
+    .lab-evidence-table tbody tr:nth-child(even) { background:#F8FAFC; }
     code { font-family:'Fira Code', ui-monospace, monospace; }
     [data-testid="stHeaderActionElements"] { display:none; }
     button { cursor:pointer; transition: background-color 180ms ease, border-color 180ms ease; }
@@ -283,6 +302,9 @@ def network_tab() -> None:
                                  (f"{v_a:.1%}", f"{v_c:.1%}", f"{result.stuck_power / total:.1%}",
                                   f"{metrics.nakamoto:.0f}", f"{metrics.gini_all:.3f}"), metric_help):
         col.metric(label, value, help=help_text)
+    if np.isfinite(metrics.nakamoto) and metrics.nakamoto <= 3:
+        st.caption("Nakamoto thấp nghĩa là rất ít đại biểu đủ nắm hơn nửa quyền phiếu hữu hiệu, "
+                   "kể cả khi phần lớn quyền phiếu đang ở phe A.")
     vote_a = float(weights[strategies == A].sum())
     vote_c = float(weights[strategies == C].sum())
     outcome, _, _ = outcome_from_votes(vote_a, vote_c, total)
@@ -360,6 +382,11 @@ def live_tab(sample: pd.DataFrame | None, meta: dict | None, sample_error: str |
     if sample_error:
         st.info(sample_error)
     sources = ["Pareto giả lập"] + (["VP cử tri Snapshot"] if sample is not None else [])
+    if st.button("Cấu hình demo nhanh · N=100, T=100", key="live_demo_preset"):
+        st.session_state["live_n"] = 100
+        st.session_state["live_rounds"] = 100
+    st.caption("Preset chỉ chọn tham số cho một seed minh họa; bấm Chạy mô phỏng ghép cặp bên dưới. "
+               "Không so kết quả 100 vòng với hậu kỳ vòng 800–999 của báo cáo.")
     with st.form("live_form"):
         c1, c2, c3 = st.columns(3)
         source = c1.selectbox("Nguồn trọng số", sources, help="Pareto là dữ liệu giả lập; Snapshot lấy VP của những ví đã bỏ phiếu.")
@@ -367,8 +394,8 @@ def live_tab(sample: pd.DataFrame | None, meta: dict | None, sample_error: str |
                               format_func=lambda x: REGIME_NAMES[x])
         seed = c3.number_input("Seed ghép cặp", 0, 9999, 2, 1)
         c4, c5 = st.columns(2)
-        n = c4.slider("Số ví", 100, 500, 250, 25)
-        rounds = c5.slider("Số vòng", 100, 1000, 300, 50)
+        n = c4.slider("Số ví", 100, 500, 250, 25, key="live_n")
+        rounds = c5.slider("Số vòng", 100, 1000, 300, 50, key="live_rounds")
         run = st.form_submit_button("Chạy mô phỏng ghép cặp", type="primary")
     if run:
         source_key = meta["csv_sha256"] if source == "VP cử tri Snapshot" else "pareto-1.25"
@@ -466,7 +493,8 @@ def live_tab(sample: pd.DataFrame | None, meta: dict | None, sample_error: str |
 def research_tab(meta: dict | None) -> None:
     st.markdown('<div class="lab-kicker">04 / Bằng chứng đã công bố</div>', unsafe_allow_html=True)
     st.header("Bằng chứng nghiên cứu và dữ liệu tải về")
-    st.caption("Hai nhánh bằng chứng độc lập: 150 lượt mô phỏng giả lập và 30 lượt nhạy cảm với VP Snapshot.")
+    st.caption("Ba khối kết quả: 150 lượt giả lập; 30 lượt độ nhạy VP Snapshot; "
+               "đối chứng sáu quy tắc và quét bốn mức bất bình đẳng ở Giai đoạn 6.")
     st.subheader("A · Nghiên cứu giả lập")
     st.markdown('<div class="lab-note">150 lượt mô phỏng · N=500 hoặc 1.000 · 1.000 vòng, cùng seed giữa ba quy tắc. '
                 'Đọc tỷ lệ thâu tóm theo từng trạng thái đầu và kiểm định ghép cặp.</div>',
@@ -531,6 +559,124 @@ def research_tab(meta: dict | None) -> None:
     st.markdown('<div class="lab-note">Thí nghiệm VP quan sát chỉ thay phân phối trọng số đầu vào. '
                 'Nó không đại diện toàn bộ cử tri DAO hoặc kiểm chứng kết cục tương lai.</div>',
                 unsafe_allow_html=True)
+    phase6_research_section()
+
+
+def compact_evidence_table(frame: pd.DataFrame, numeric_columns: tuple[str, ...]) -> None:
+    """Fit a small evidence table in the research tab without hiding key columns."""
+    headers = "".join(f"<th scope='col'>{escape(str(name))}</th>" for name in frame.columns)
+    body = []
+    for row in frame.itertuples(index=False, name=None):
+        cells = []
+        for name, value in zip(frame.columns, row):
+            if name in numeric_columns:
+                cells.append(f"<td class='lab-num'>{float(value):.4f}</td>")
+            else:
+                cells.append(f"<td>{escape(str(value))}</td>")
+        body.append("<tr>" + "".join(cells) + "</tr>")
+    st.markdown("<div class='lab-table-wrap'><table class='lab-evidence-table'><thead><tr>" +
+                headers + "</tr></thead><tbody>" + "".join(body) + "</tbody></table></div>",
+                unsafe_allow_html=True)
+
+
+def phase6_research_section() -> None:
+    """Present locked Phase-6 evidence without recomputing simulations or statistics."""
+    st.subheader("C · Đối chứng cơ chế và ranh giới tách rời")
+    st.caption("Chỉ đọc các kết quả Giai đoạn 6 đã lưu. Mỗi trị trung bình là trên seed ghép cặp; "
+               "vòng trong cùng seed không phải quan sát độc lập.")
+    tables = ROOT / "results" / "tables"
+    figures = ROOT / "results" / "figures"
+    path05 = tables / "table05_mechanism_ablation.csv"
+    path06 = tables / "table06_decoupling_boundary.csv"
+    fig08 = figures / "fig08_mechanism_ablation_routing.png"
+    fig09 = figures / "fig09_decoupling_boundary.png"
+    report = ROOT / "REPORT.md"
+    missing = [path.name for path in (path05, path06, fig08, fig09, report) if not path.is_file()]
+    if missing:
+        st.error("Thiếu hiện vật nghiên cứu: " + ", ".join(missing))
+        return
+
+    st.markdown("#### 6A · Quy tắc ủy quyền và tuyến quyền phiếu")
+    regime_col, window_col = st.columns(2)
+    regime = regime_col.selectbox("Trạng thái đầu GĐ 6A", list(INITIAL_REGIMES),
+                                  format_func=lambda x: REGIME_NAMES[x], index=1,
+                                  key="phase6_regime")
+    window = window_col.selectbox("Cửa sổ quan sát", ("round0", "early", "tail"),
+                                  format_func=lambda x: {"round0": "Vòng 0 · trước Fermi",
+                                                         "early": "Vòng 0–49 · diễn biến sớm",
+                                                         "tail": "Vòng 800–999 · hậu kỳ"}[x],
+                                  index=1, key="phase6_window")
+    data05 = pd.read_csv(path05)
+    metrics05 = ("V_tot_share", "stuck_share", "captured")
+    current = data05.loc[data05.regime.eq(regime) & data05.window.eq(window)]
+    summary = current.loc[current.section.eq("summary") & current.metric.isin(metrics05),
+                          ["scenario", "metric", "mean"]]
+    summary = summary.pivot(index="scenario", columns="metric", values="mean")
+    summary = summary.reindex(PHASE6_RULE_NAMES).rename(index=PHASE6_RULE_NAMES,
+                                                        columns=PHASE6_METRIC_NAMES).reset_index()
+    summary = summary.rename(columns={"scenario": "Quy tắc"})
+    compact_evidence_table(summary, tuple(name for name in summary.columns if name != "Quy tắc"))
+    reroute = current.loc[current.section.eq("summary") & current.scenario.eq("cap_depth") &
+                          current.metric.eq("d_rerouted_to_c_share"), "mean"]
+    st.caption("Các cột VP là tỷ trọng trên tổng VP; thâu tóm là trung bình theo vòng. "
+               f"Cap + Depth chuyển D qua ứng viên dự phòng tới C: {float(reroute.iloc[0]):.2%} "
+               "tổng VP trong cửa sổ này.")
+    comparison = current.loc[current.section.eq("paired_test") &
+                             current.comparison.str.endswith("vs baseline", na=False) &
+                             current.metric.isin(("V_tot_share", "stuck_share",
+                                                  "d_rerouted_to_c_share", "captured")),
+                             ["scenario", "metric", "mean", "p_holm"]].copy()
+    comparison["scenario"] = comparison["scenario"].map(PHASE6_RULE_NAMES)
+    comparison["metric"] = comparison["metric"].map(PHASE6_METRIC_NAMES)
+    comparison = comparison.rename(columns={"scenario": "Quy tắc so với cơ bản", "metric": "Chỉ số",
+                                            "mean": "Chênh lệch TB", "p_holm": "p Holm"})
+    with st.expander("Xem kiểm định ghép cặp với quy tắc cơ bản"):
+        st.dataframe(comparison, width="stretch", hide_index=True, height=300,
+                     column_config={"Quy tắc so với cơ bản": st.column_config.TextColumn(
+                                        "Quy tắc so với cơ bản", width="medium"),
+                                    "Chỉ số": st.column_config.TextColumn("Chỉ số", width="medium"),
+                                    **{name: st.column_config.NumberColumn(name, format="%.4f",
+                                                                           width="small")
+                                       for name in ("Chênh lệch TB", "p Holm")}})
+        st.caption("Holm theo 26 chỉ số trong mỗi trạng thái đầu × cửa sổ × so sánh. "
+                   "Chênh lệch định tuyến không tự chứng minh nguyên nhân thâu tóm.")
+    st.image(str(fig08), caption="Hình 08 · định tuyến và phiếu kẹt", width=760)
+    dl05, dl08 = st.columns(2)
+    dl05.download_button("Tải Bảng 05 · CSV", path05.read_bytes(), file_name=path05.name,
+                         mime="text/csv", key="phase6_table05_download")
+    dl08.download_button("Tải Hình 08 · PNG", fig08.read_bytes(), file_name=fig08.name,
+                         mime="image/png", key="phase6_fig08_download")
+
+    st.markdown("#### 6B · Bốn mức bất bình đẳng quyền phiếu")
+    data06 = pd.read_csv(path06)
+    selected_metric = st.selectbox("Chỉ số GĐ 6B", ("captured", "nakamoto", "gini_all",
+                                                 "shannon_entropy_norm"),
+                                   format_func=lambda x: PHASE6_METRIC_NAMES[x],
+                                   key="phase6_boundary_metric")
+    display06 = data06.loc[data06.metric.eq(selected_metric),
+                           ["level", "baseline_mean", "quadratic_mean",
+                            "mean_paired_delta", "p_holm"]].copy()
+    display06["level"] = display06["level"].replace({"pareto_2.00": "Pareto 2,00",
+                                                       "pareto_1.25": "Pareto 1,25",
+                                                       "pareto_0.80": "Pareto 0,80",
+                                                       "snapshot_arbitrum": "VP Snapshot"})
+    display06 = display06.rename(columns={"level": "Mức",
+                                          "baseline_mean": "Cơ bản", "quadratic_mean": "Căn bậc hai",
+                                          "mean_paired_delta": "Chênh lệch TB", "p_holm": "p Holm"})
+    compact_evidence_table(display06, ("Cơ bản", "Căn bậc hai", "Chênh lệch TB", "p Holm"))
+    st.markdown('<div class="lab-note"><b>Giới hạn suy luận:</b> Bảng 06 hiệu chỉnh Holm bốn chỉ số '
+                'trong từng mức. Nếu gộp 16 phép thử ở cả bốn mức, p điều chỉnh của thâu tóm tại '
+                'Pareto 0,80 là 0,28125 thay vì 0,03125. Ở mẫu VP Snapshot, thâu tóm bằng 1,000 '
+                'ở cả hai luật trong 10 seed; đây là trần quan sát, không chứng minh hai luật tương đương. '
+                'Bốn điểm không xác định ngưỡng liên tục.</div>', unsafe_allow_html=True)
+    st.image(str(fig09), caption="Hình 09 · chỉ số phân bổ và thâu tóm", width=760)
+    dl06, dl09, dl_report = st.columns(3)
+    dl06.download_button("Tải Bảng 06 · CSV", path06.read_bytes(), file_name=path06.name,
+                         mime="text/csv", key="phase6_table06_download")
+    dl09.download_button("Tải Hình 09 · PNG", fig09.read_bytes(), file_name=fig09.name,
+                         mime="image/png", key="phase6_fig09_download")
+    dl_report.download_button("Tải báo cáo · Markdown", report.read_bytes(), file_name=report.name,
+                              mime="text/markdown", key="phase6_report_download")
 
 
 def render_research_table(table_label: str) -> None:

@@ -129,7 +129,7 @@ def test_live_view_small_paired_run_and_research_table():
     assert not live.exception
     live.slider[0].set_value(100)
     live.slider[1].set_value(100)
-    live.button[0].click().run()
+    next(button for button in live.button if button.label == "Chạy mô phỏng ghép cặp").click().run()
     assert not live.exception
     assert len(live.dataframe) >= 1
     research = AppTest.from_string("import app\napp.research_tab(app.empirical_sample()[1])",

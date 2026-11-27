@@ -39,7 +39,7 @@ def test_live_scrubber_reads_existing_result_without_recompute():
                                default_timeout=60).run()
     view.slider[0].set_value(100)
     view.slider[1].set_value(100)
-    view.button[0].click().run()
+    next(button for button in view.button if button.label == "Chạy mô phỏng ghép cặp").click().run()
     assert not view.exception and len(view.get("plotly_chart")) == 5
     elapsed = view.session_state["live_elapsed"]
     scrub = next(slider for slider in view.slider if slider.key == "live_scrub_round")
@@ -48,3 +48,29 @@ def test_live_scrubber_reads_existing_result_without_recompute():
     assert view.session_state["live_elapsed"] == elapsed
     assert view.session_state["live_scrub_round"] == 45
     assert len(view.dataframe[-1].value) == 3
+
+
+def test_quick_demo_preset_sets_controls_without_running():
+    view = AppTest.from_string("import app\napp.live_tab(*app.empirical_sample())",
+                               default_timeout=30).run()
+    view.button(key="live_demo_preset").click().run()
+    assert not view.exception
+    assert view.session_state["live_n"] == 100
+    assert view.session_state["live_rounds"] == 100
+    assert "live_result" not in view.session_state
+
+
+def test_phase6_research_section_reads_locked_tables():
+    view = AppTest.from_string("import app\napp.phase6_research_section()",
+                               default_timeout=30).run()
+    assert not view.exception
+    tables = [item.value for item in view.markdown if "lab-evidence-table" in item.value]
+    assert len(tables) == 2
+    assert tables[0].count("<tr>") == 7  # header and six rules
+    assert "VP tham gia" in tables[0]
+    assert tables[1].count("<tr>") == 5  # header and four inequality levels
+    assert "p Holm" in tables[1]
+    window = next(item for item in view.selectbox if item.key == "phase6_window")
+    window.set_value("tail").run()
+    assert not view.exception
+    assert len([item for item in view.markdown if "lab-evidence-table" in item.value]) == 2

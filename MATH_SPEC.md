@@ -100,6 +100,7 @@ Tất cả $B, L, R, c_v, c_d, c_k, l_d$ cùng đơn vị lợi ích chuẩn hó
    - `capture_rate`, `active_turnout`, `no_quorum_rate`: Tỷ lệ vòng bị thâu tóm, tỷ lệ số ví chiến lược $A$, và tỷ lệ vòng không đạt túc số.
 5. **Dữ liệu hiệu chuẩn (`data/snapshot_sample.csv`):**
    - Ghi rõ nguồn và bản chất cột dữ liệu là **Snapshot voting power distribution tại một đề xuất thực tế**, chỉ dùng để ước lượng tham số mũ Power-law ($\alpha_{\text{pareto}}$) cho bộ sinh token ban đầu.
+   - Dòng trên ghi lại phạm vi thiết kế ban đầu. Addendum Giai đoạn 6 (v1.3) bên dưới thay cách sử dụng: lấy mẫu trực tiếp VP quan sát của ví đã bỏ phiếu, không truyền $\hat\alpha$ vào mô phỏng Snapshot.
 
 ---
 
@@ -113,6 +114,7 @@ Phần này bổ sung quy ước kỹ thuật cho Tầng 2; các công thức T�
 - **Chọn đại biểu:** Mỗi `D` tham gia với xác suất $\gamma=0.90$; nếu không tham gia, phiếu đóng băng. Trọng số chọn láng giềng là $w_v^{vote}$ cho `A`, $\alpha w_v^{vote}$ cho `C`, $\eta w_v^{vote}$ cho `D` với $\alpha=1.50$, $\eta=1.00$. `A/C` tự bỏ phiếu và có `depth=0`.
 - **Baseline/Quadratic:** Mỗi `D` tham gia chọn đúng một láng giềng. Duyệt đồ thị chức năng bằng vòng lặp và ba trạng thái trong $O(N)$; chu trình, đuôi dẫn vào chu trình, hoặc chuỗi dẫn đến `D` không tham gia đều đóng băng. Chuỗi dẫn đến `A/C` cộng quyền lực vào đại biểu gốc.
 - **Cap/Depth:** `cap=0.10 W_vote`, `max_depth=2`. Quyền lực tự thân của `A/C` luôn giữ nguyên dù lớn hơn cap. Mỗi `D` lấy mẫu thứ tự láng giềng có trọng số, không hoàn lại; hoán vị ngẫu nhiên thứ tự xử lý `D`. Theo các lượt, một nút chỉ gắn vào ứng viên **đã phân giải** nếu `depth[v]+1<=2` và `vp_eff[root[v]]+w_vote[u]<=cap`; ứng viên chưa phân giải được chờ, rồi bị bỏ qua ở lượt fallback cuối. Nút không tìm được ứng viên hợp lệ bị đóng băng. Cạnh chỉ trỏ tới nút đã phân giải nên không tạo chu trình mới.
+- **Phạm vi độ phức tạp:** $O(N)$ ở dòng Baseline/Quadratic chỉ tính bước phân giải đồ thị chức năng sau khi chọn ứng viên. Deferred-pass của cap/depth có thể quét tối đa $N$ lượt qua tối đa $N$ nút, nên bước phân giải đó có chặn trên $O(N^2)$; CSR không làm mọi luật thành $O(N)$.
 - **Bảo toàn:** $\sum_{r\in A\cup C} VP_{eff}(r)+stuck\_power=W_{vote}$. `vp_eff` của mọi nút `D` bằng 0.
 - **Chỉ số:** Lưu `V_tot=sum(vp_eff)`, `active_delegate_count=count(vp_eff>0)`, `gini_active` trên đại biểu hoạt động, `gini_all` trên mọi ví, `nakamoto` với ngưỡng **lớn hơn nghiêm ngặt** $0.5V_{tot}$, `shannon_entropy` cơ số 2 và `shannon_entropy_norm=H/\log_2 N`. Khi `V_tot=0`, mọi chỉ số phân tán là NaN. Khi chỉ một đại biểu hoạt động, `gini_active=0` theo định nghĩa tập con nên phải đọc kèm `gini_all` và `active_delegate_count`.
 - **Phạm vi Giai đoạn 2:** Chỉ phân giải ủy quyền và tính chỉ số cho từng vòng độc lập. Payoff mạng, Fermi update và chuỗi 1000 vòng có tiến hóa chiến lược thuộc Giai đoạn 3.

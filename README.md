@@ -2,16 +2,23 @@
 
 This Python project connects a smooth three-strategy replicator model to a 1000-round liquid-democracy network simulation. The equations, delegation rules, and phase addenda are in [`MATH_SPEC.md`](MATH_SPEC.md). Phase 4 analyzes saved CSV data and renders seven 300 DPI figures. Phase 5 adds a four-tab local Streamlit dashboard and a separate Snapshot-voter-VP-informed sensitivity experiment, following [`PHASE5_DESIGN.md`](PHASE5_DESIGN.md).
 
-The scientific synthesis and claim/evidence/limitation matrix are in the Vietnamese [REPORT.md](REPORT.md). Phase 6 adds paired mechanism ablations and a four-level inequality sensitivity study; it does not alter `app.py`.
+The scientific synthesis and claim/evidence/limitation matrix are in the Vietnamese [REPORT.md](REPORT.md). Phase 6 adds paired mechanism ablations and a four-level inequality sensitivity study. Phase 6.1 displays their locked tables and figures in the app without changing the simulation core; see the [handoff](results/tables/PHASE6_1_HANDOFF.md).
 
 ## Reproduce on Windows with Python 3.12
 
-Run from the repository root. The eight pinned direct dependencies were installed from wheels and checked in a clean Python 3.12 environment on Windows. Streamlit and Plotly serve the local interactive app; Matplotlib remains for report figures.
+Run from the repository root. The eight pinned direct dependencies were installed from wheels and checked in a clean Python 3.12 environment on Windows. Streamlit and Plotly serve the local interactive app; Matplotlib remains for report figures. **For assessment of the locked submission, verify the saved artifacts without rerunning the experimental batches:**
 
 ```powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe -m pip check
+.\.venv\Scripts\python.exe -B -c "import sys; from pathlib import Path; sys.path.insert(0, 'src'); from dao_egt.snapshot_data import verify_saved_sample; verify_saved_sample(Path('data/snapshot_sample.csv'), Path('data/snapshot_meta.json')); print('Snapshot checksum OK')"
+.\.venv\Scripts\python.exe -B -m pytest -q -p no:cacheprovider
+```
+
+The following commands are **optional full recomputation** from the checked-in Snapshot sample. They write new outputs and are not needed to inspect or demo the submitted results. They require no Snapshot API access by default; `run_snapshot_calibration.py` and `run_phase6.py` verify the saved CSV checksum before using it.
+
+```powershell
 
 # Phase 1: analytical equilibria and basin estimates
 .\.venv\Scripts\python.exe scripts\run_experiments.py
@@ -26,13 +33,11 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe scripts\analyze_phase4.py
 .\.venv\Scripts\python.exe scripts\plot_results.py --phase1
 
-# Phase 5: refresh the selected public proposal, run 10 paired empirical-VP seeds
-.\.venv\Scripts\python.exe scripts\fetch_snapshot_data.py
+# Phase 5: use the checked-in, checksum-verified voter-VP sample
 .\.venv\Scripts\python.exe scripts\run_snapshot_calibration.py
 
 # Phase 6: 6A mechanism ablation and 6B inequality sensitivity
 .\.venv\Scripts\python.exe scripts\run_phase6.py
-.\.venv\Scripts\python.exe -m pytest -q
 ```
 
 ## Phase 5: observed voter VP and local web app
@@ -54,7 +59,7 @@ Open the local dashboard:
 .\.venv\Scripts\streamlit.exe run app.py --server.address 127.0.0.1
 ```
 
-Open the displayed `http://127.0.0.1:8501` URL. The four lazily rendered tabs are **ODE và tam giác**, **Mạng ủy quyền**, **Mô phỏng sống**, and **Kết quả nghiên cứu**. The ODE tab immediately shows an interactive Plotly simplex, equilibrium diagnostics, three presets, and a user-chosen initial A/C share (D is the remainder). The graph tab shows one simulated round at N=45, hoverable wallet details, point selection, and a route inspector. The live tab runs paired scenarios at N=100–500 and T=100–1000, with three zoomable trajectory charts and a scrubber that reads any saved round without rerunning the simulation. The research tab separates the 150-run synthetic study from the 30-run Snapshot-voter-VP sensitivity study, includes an interactive paired-seed chart, and retains Tables 01–04 and the seven report PNG downloads. Automatic Vietnamese findings are derived from the current calculation or saved tables and state their scientific limits. See [`results/tables/PHASE5_2_HANDOFF.md`](results/tables/PHASE5_2_HANDOFF.md) for the interaction and verification notes.
+Open the displayed `http://127.0.0.1:8501` URL and check that the page title is **DAO Governance Lab**. If port 8501 is occupied, add `--server.port 8502` to the command and open the displayed URL instead. The four lazily rendered tabs are **ODE và tam giác**, **Mạng ủy quyền**, **Mô phỏng sống**, and **Kết quả nghiên cứu**. The ODE tab shows an interactive Plotly simplex, equilibrium diagnostics and presets. The graph tab shows one simulated round and a route inspector. The live tab runs three paired scenarios at N=100–500 and T=100–1000; its quick-demo preset selects N=100 and T=100, a single illustrative seed rather than the report's 800–999 tail. The research tab presents the 150-run synthetic study, the 30-run Snapshot-voter-VP sensitivity study, and read-only Phase-6 mechanism/boundary evidence from Tables 05–06 and Figures 08–09. See [`results/tables/PHASE5_2_HANDOFF.md`](results/tables/PHASE5_2_HANDOFF.md) for earlier interaction notes.
 
 To regenerate **only Phase-4 tables and fig03–fig07** from the CSV files already present, run the final two scripts without `--phase1`:
 
@@ -88,7 +93,7 @@ These two commands do not rerun the network simulation. The `--phase1` option re
 | `results/raw/phase6_seed_windows.csv`, `phase6_run_meta.json` | Paired seed summaries and run provenance |
 | `results/raw/phase6_6A_*.csv.gz` | Per-round Phase-6 mechanism trajectories with routing telemetry |
 
-The Wilcoxon correction is applied separately to each five-metric family within an experiment, initial regime, and scenario comparison. The tests omit paired NaNs and return p=1 when all differences are zero. Seed-level variation is the unit of analysis; 200 rounds from one seed are not treated as 200 independent replicates.
+The Wilcoxon tests omit paired NaNs and return p=1 when all differences are zero. Phase 3–5 use five-metric Holm families per specified experiment/regime/comparison. Phase 6A adjusts 26 metrics per `(regime, window, comparison)`; Phase 6B adjusts four metrics within each inequality level. If the 16 Phase-6B tests across all four levels are adjusted as one family instead, the adjusted p-value for capture at Pareto 0.80 is 0.28125 rather than 0.03125. The four-point sweep is exploratory. Seed-level variation is the unit of analysis; 200 rounds from one seed are not treated as 200 independent replicates.
 
 ## Interpretation limits
 
